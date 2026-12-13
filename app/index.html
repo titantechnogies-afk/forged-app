@@ -370,7 +370,7 @@ const I = {
  more: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>',
 };
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const LOGO = '<svg width="28" height="28" viewBox="0 0 34 34" aria-hidden="true"><path d="M4 6h26l-4 7H11l-1.6 3H22l-3.6 6h-8.6L6 28H2z" fill="#39FF14"/><path d="M20 22h12l-3 6H17z" fill="#C9CCD1"/></svg>';
+const LOGO = '<svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><path d="M1 30C7 14 18 6 33 5 21 8 12 15 6 32z" fill="#39FF14"/><path d="M11 10h17l-2.4 4.4h-10l-1.4 2.8h8l-2.3 4.3h-8L8.6 28H4z" fill="#D9DCE1"/></svg>';
 
 const CLIENT_TABS = [['home','Home','home'],['train','Train','train'],['fuel','Fuel','fuel'],['progress','Progress','prog'],['profile','Profile','me']];
 const COACH_TABS = [['home','Home','home'],['clients','Clients','users'],['programmes','Programmes','clip'],['library','Library','book'],['more','More','more']];
@@ -670,7 +670,7 @@ const COACH = {
         <label>Session<input name="title" required value="1:1 Personal training"></label>
         <div class="g2"><label>Date<input name="date" type="date" required min="${today()}" value="${ymd(d)}"></label><label>Start time<input name="time" type="time" required value="07:00"></label></div>
         <div class="g3"><label>Minutes<input name="duration_min" type="number" min="10" max="480" step="5" value="60" required></label><label>Price (R)<input name="price" type="number" min="0" step="0.01" required inputmode="decimal"></label><label>Spots<input name="capacity" type="number" min="1" max="100" value="1" required></label></div>
-        <label>Location<input name="location" placeholder="e.g. Online (video call) or gym name"></label>
+        <label>Location<input name="location" placeholder="e.g. Online video call"></label>
         <label>Notes (optional)<input name="notes"></label>
         <label class="chk"><input type="checkbox" name="repeat"><span>Repeat weekly for the next 4 weeks</span></label>
         <button class="btn" type="submit">Add session</button></form></details>

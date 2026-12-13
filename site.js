@@ -137,10 +137,10 @@
     const state = {};
     const Q = [
       { k: 'goal', q: 'What is your main goal?', o: [['strength', 'Get stronger'], ['hybrid', 'Strength and fitness together'], ['fat', 'Lose fat and transform'], ['muscle', 'Build muscle'], ['fit', 'General fitness']] },
-      { k: 'support', q: 'How do you want to train?', o: [['online', 'Online, with my own programme'], ['weekly', 'Online, with close weekly accountability'], ['inperson', 'In person with a coach']] }
+      { k: 'support', q: 'How much support do you want?', o: [['online', 'My own programme and weekly check-ins'], ['weekly', 'Close weekly accountability'], ['max', 'Maximum one-on-one access to Richard']] }
     ];
     const pick = () => {
-      if (state.support === 'inperson') return 'premium-pt';
+      if (state.support === 'max') return 'premium-online';
       if (state.goal === 'hybrid') return 'hybrid-performance';
       if (state.goal === 'fat' && state.support === 'weekly') return 'transformation';
       return 'online-coaching';
@@ -169,5 +169,16 @@
       state[b.dataset.k] = b.dataset.v; show(+b.dataset.i + 1);
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
+  }
+}
+
+/* app screenshot scroller */
+{
+  const row = document.getElementById('shots');
+  if (row) {
+    const step = d => row.scrollBy({ left: d * (row.querySelector('.shot')?.offsetWidth + 22 || 250), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    document.querySelectorAll('.sn').forEach(b => b.addEventListener('click', () => step(+b.dataset.dir)));
+    row.tabIndex = 0; row.setAttribute('aria-label', 'App screenshots');
+    row.addEventListener('keydown', e => { if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); });
   }
 }
