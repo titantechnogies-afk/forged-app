@@ -1,0 +1,12 @@
+{
+ "name": "FORGED Hybrid Performance",
+ "short_name": "FORGED",
+ "description": "Your training, nutrition, progress and coach in one app.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#0A0A0B",
+ "theme_color": "#0A0A0B",
+ "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]
+}
