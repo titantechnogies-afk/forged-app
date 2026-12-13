@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FORGED</title>
+<meta name="claude:search" content="FORGED Hybrid Performance coaching app: an installable personal training app where clients sign up, follow and log workouts set by set, track nutrition and water, record weight and personal records, submit weekly check-ins, book paid sessions by EFT and message their coach. A coach side manages clients, builds programmes, sets nutrition targets and replies to check-ins. Dark app with an electric neon green accent and a bottom tab bar, like a premium fitness tracker.">
+<meta name="theme-color" content="#0A0A0B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FORGED">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0A0A0B;--s1:#141416;--s2:#1E1F23;--s3:#26272C;--line:#2C2E33;--ink:#F5F5F2;--ash:#9A9CA3;--or:#39FF14;--em:#8CFF66;--steel:#C9CCD1;--go:#39FF14;--glow:0 0 22px rgba(57,255,20,.35);--warn:#FFB020;--bad:#FF4D4D;--d:'Barlow Condensed','Arial Narrow',sans-serif;--top:env(safe-area-inset-top);--bot:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#050506;color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
+#app{max-width:560px;margin:0 auto;min-height:100vh;min-height:100dvh;background:var(--bg);position:relative;box-shadow:0 0 0 1px #16171a}
+h1,h2,h3{font-family:var(--d);text-transform:uppercase;line-height:1.05;margin:0}
+p{margin:0}a{color:var(--em)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--em);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div style="display:grid;place-items:center;min-height:100vh;font:800 28px var(--d);letter-spacing:.08em">FORGED</div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<style>
+/* shell */
+.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:calc(12px + var(--top)) 16px 12px;background:rgba(10,10,11,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top h1{font-size:24px;flex:1}
+.top .back{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--s1);display:grid;place-items:center;cursor:pointer}
+.mark{display:flex;align-items:center;gap:8px;font:800 20px/1 var(--d);letter-spacing:.06em;flex:1}
+.page{padding:16px 16px calc(96px + var(--bot))}
+.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(15,15,17,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 4px calc(6px + var(--bot))}
+.tabs button{background:none;border:0;display:grid;justify-items:center;gap:2px;padding:6px 0;color:var(--ash);font-size:11.5px;font-weight:600;cursor:pointer;position:relative}
+.tabs button svg{width:24px;height:24px}
+.tabs button[aria-current]{color:var(--ink)}
+.tabs button[aria-current] svg{color:var(--or);filter:drop-shadow(0 0 6px rgba(57,255,20,.75))}
+.tabs .dot{position:absolute;top:4px;left:calc(50% + 8px);min-width:16px;height:16px;border-radius:8px;background:var(--or);color:#0A0A0B;font-size:10.5px;line-height:16px;padding:0 4px}
+/* blocks */
+.card{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.card.hot{border-color:rgba(57,255,20,.6);background:linear-gradient(160deg,rgba(57,255,20,.14),var(--s1) 60%)}
+.card h2{font-size:22px}.card h3{font-size:18px}
+.lab{font-size:13px;color:var(--ash);font-weight:600}
+.muted{color:var(--ash);font-size:14px}
+.row{display:flex;align-items:center;gap:12px}
+.row>.grow{flex:1}
+.sp{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.stats.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stat{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font:800 28px/1 var(--d);font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--ash)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:10px;border:0;background:var(--or);color:#0A0A0B;font:700 17px/1 var(--d);text-transform:uppercase;letter-spacing:.04em;cursor:pointer;text-decoration:none;width:100%}
+.btn:not(.ghost):not(.link){box-shadow:var(--glow)}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--s2);color:var(--ink);border:1px solid var(--line)}
+.btn.sm{min-height:38px;padding:0 14px;font-size:15px;width:auto}
+.btn.link{background:none;color:var(--em);padding:0;min-height:36px;width:auto}
+.btn[disabled]{opacity:.5}
+.list{display:grid;gap:8px}
+.item{display:flex;align-items:center;gap:12px;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left;width:100%}
+.item .grow{flex:1}
+.item b{display:block;font-weight:600}
+.item small{color:var(--ash);font-size:13px}
+.chev{width:8px;height:8px;border-right:2px solid var(--ash);border-bottom:2px solid var(--ash);transform:rotate(-45deg);flex:none}
+.tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;font-size:13px}
+.tick.on{background:var(--go);border-color:var(--go);color:#0A0A0B}
+.badge{display:inline-block;font:700 12px/1 Barlow;padding:5px 8px;border-radius:6px;background:var(--s3);color:var(--steel)}
+.badge.or{background:rgba(57,255,20,.18);color:var(--em)}.badge.go{background:rgba(61,220,151,.15);color:var(--go)}.badge.warn{background:rgba(255,176,32,.15);color:var(--warn)}
+.sec-t{display:flex;justify-content:space-between;align-items:center;margin:22px 2px 10px}
+.sec-t h2{font-size:20px}
+.empty{text-align:center;color:var(--ash);padding:22px 12px;border:1px dashed var(--line);border-radius:12px;font-size:15px}
+.bar{height:8px;border-radius:4px;background:var(--s3);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--or),var(--em));border-radius:4px}
+.seg{display:flex;background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;margin-bottom:12px;overflow-x:auto}
+.seg button{flex:1 0 auto;border:0;background:none;color:var(--ash);padding:9px 10px;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.seg button[aria-current]{background:var(--s3);color:var(--ink)}
+/* forms */
+form.f{display:grid;gap:12px}
+.f label{display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--steel)}
+.f input,.f select,.f textarea{background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px;font-size:16px;width:100%}
+.f textarea{min-height:88px;resize:vertical}
+.f input:focus,.f select:focus,.f textarea:focus{border-color:var(--or);outline:none}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chk{display:flex!important;gap:10px;align-items:flex-start;font-weight:400!important;color:var(--ash)!important}
+.chk input{width:22px!important;min-height:22px!important;height:22px;flex:none;accent-color:var(--or);margin-top:1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:inline-flex!important;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--line);border-radius:999px;padding:0 12px;min-height:40px;font-weight:500!important;cursor:pointer}
+.chips input{width:16px!important;min-height:16px!important;height:16px;accent-color:var(--or)}
+.chips label:has(input:checked){border-color:var(--or);color:var(--ink)}
+input[type=range]{accent-color:var(--or);padding:0!important;min-height:30px!important;background:none!important;border:0!important}
+.rng{display:flex;justify-content:space-between;font-size:12px;color:var(--ash)}
+/* workout player */
+.ex{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.ex h3{font-size:20px}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.setrow{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center;margin-top:8px}
+.setrow .n{font:700 16px var(--d);color:var(--ash);text-align:center}
+.setrow input{background:var(--s2);border:1px solid var(--line);border-radius:8px;min-height:44px;text-align:center;font-size:17px;width:100%}
+.setrow input:focus{border-color:var(--or);outline:none}
+.setrow .done{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--s2);cursor:pointer;color:var(--ash);font-size:18px}
+.setrow .done.on{background:var(--go);border-color:var(--go);color:#0A0A0B}
+.sethead{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;font-size:12px;color:var(--ash);margin-top:10px;text-align:center}
+.timer{position:sticky;top:calc(65px + var(--top));z-index:9;margin:-4px 0 12px;background:var(--or);color:#0A0A0B;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;font-weight:700}
+.timer b{font:800 26px/1 var(--d);font-variant-numeric:tabular-nums}
+.timer button{margin-left:auto;background:rgba(0,0,0,.18);border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}
+/* chat */
+.chat{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.msg{max-width:82%;padding:10px 12px;border-radius:14px;background:var(--s2);font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--or);color:#0A0A0B;border-bottom-right-radius:4px}
+.msg.them{border-bottom-left-radius:4px}
+.msg small{display:block;font-size:11px;opacity:.7;margin-top:4px}
+/* auth */
+.auth{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(24px + var(--top)) 20px calc(28px + var(--bot));background:radial-gradient(600px 420px at 70% 18%,rgba(57,255,20,.22),transparent 65%),var(--bg)}
+.auth .big{font:800 clamp(44px,13vw,76px)/.9 var(--d);text-transform:uppercase;overflow-wrap:break-word}
+.auth .big span{display:block;color:transparent;-webkit-text-stroke:1.5px var(--steel)}
+.auth .tagl{display:flex;flex-wrap:wrap;gap:6px 12px;margin:16px 0 26px;font:700 17px/1 var(--d);text-transform:uppercase}
+.auth .tagl b{color:var(--or);text-shadow:0 0 12px rgba(57,255,20,.7)}
+.demo{font-size:13px;color:var(--ash);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:14px}
+#toast{position:fixed;left:50%;bottom:calc(92px + var(--bot));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:#0A0A0B;font-weight:700;padding:12px 16px;border-radius:12px;z-index:50;transition:.25s;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.chart svg{display:block;width:100%;height:auto}
+.wkbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:10px}
+.wkbars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font-size:11px;color:var(--ash)}
+.wkbars i{width:100%;border-radius:4px 4px 0 0;background:var(--s3);min-height:3px}
+.wkbars i.hi{background:linear-gradient(180deg,var(--em),var(--or))}
+.pr{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.pr:last-child{border:0}
+.pr b{font:700 20px var(--d)}
+details.card summary{cursor:pointer;font-weight:600;list-style:none}
+details.card summary::-webkit-details-marker{display:none}
+/* booking + access */
+.pay{margin-top:10px;padding:12px;border:1px dashed rgba(57,255,20,.6);border-radius:10px;background:rgba(57,255,20,.06)}
+.pay b.ref{font:800 22px/1.2 var(--d);letter-spacing:.06em;color:var(--or);display:block}
+.lock{display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:rgba(57,255,20,.1);border:1px solid rgba(57,255,20,.4);margin-bottom:12px}
+.slot{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;align-items:start}
+.slot .when{background:var(--s2);border-radius:10px;padding:8px 4px;text-align:center}
+.slot .when b{display:block;font:800 26px/1 var(--d)}.slot .when span{font-size:12px;color:var(--ash);text-transform:uppercase}
+.bk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.bk .grow{flex:1;min-width:140px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px}
+pre.data{white-space:pre-wrap;font-size:12px;background:var(--s2);padding:10px;border-radius:8px;max-height:240px;overflow:auto}
+</style>
+
+<script>
+{
+// =====================================================================
+// CONFIG — paste your Supabase project URL and anon key to go live.
+// Empty = "on this device" mode: everything works and is saved in this
+// browser only (for testing and demos).
+// =====================================================================
+const CONFIG = { supabaseUrl: '', supabaseAnonKey: '' };
+const LIVE = !!CONFIG.supabaseUrl;
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => ymd(new Date());
+const monday = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ymd(x); };
+const fmtDate = s => { if (!s) return ''; const d = new Date(String(s).length === 10 ? s + 'T00:00:00' : s); return d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }); };
+const fmtTime = s => new Date(s).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const num = v => (v === '' || v == null || isNaN(+v)) ? null : +v;
+const e1rm = (kg, reps) => Math.round(kg * (1 + (reps || 1) / 30) * 10) / 10;
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2));
+const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); };
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return store.mem[k] ?? null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { store.mem[k] = v; } }, del(k) { try { localStorage.removeItem(k); } catch { delete store.mem[k]; } }, mem: {} };
+const sha = async s => { if (!crypto.subtle) return 'p:' + s; const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('forged:' + s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); };
+
+// ---------- starter exercise library ----------
+const LIB = [
+ ['Back squat','legs','Quads, glutes','Barbell, rack','Bar on upper back, brace, sit down between the hips to at least parallel, drive up through mid-foot.','intermediate'],
+ ['Goblet squat','legs','Quads, glutes','Dumbbell or kettlebell','Hold the weight at chest height, elbows inside knees, squat deep with a tall chest.','beginner'],
+ ['Romanian deadlift','legs','Hamstrings, glutes','Barbell or dumbbells','Soft knees, push hips back with a flat back until hamstrings load, stand tall.','intermediate'],
+ ['Deadlift','back','Posterior chain','Barbell','Bar over mid-foot, brace, push the floor away, lock out with glutes.','intermediate'],
+ ['Walking lunge','legs','Quads, glutes','Bodyweight or dumbbells','Long step, back knee to just above the floor, drive through the front heel.','beginner'],
+ ['Bulgarian split squat','legs','Quads, glutes','Bench, dumbbells','Rear foot on bench, lower straight down, front shin near vertical.','intermediate'],
+ ['Hip thrust','legs','Glutes','Barbell, bench','Upper back on bench, chin tucked, drive hips to full extension and squeeze.','beginner'],
+ ['Bench press','chest','Chest, triceps','Barbell, bench','Shoulder blades pinched, bar to lower chest, press up and slightly back.','intermediate'],
+ ['Dumbbell bench press','chest','Chest, triceps','Dumbbells, bench','Lower with control to chest level, press up together.','beginner'],
+ ['Push-up','chest','Chest, triceps, core','Bodyweight','Rigid plank, chest to floor, elbows about 45 degrees.','beginner'],
+ ['Overhead press','shoulders','Shoulders, triceps','Barbell','Glutes tight, press bar overhead, head through at the top.','intermediate'],
+ ['Dumbbell shoulder press','shoulders','Shoulders','Dumbbells','Seated or standing, press overhead without arching the lower back.','beginner'],
+ ['Lateral raise','shoulders','Side delts','Dumbbells','Slight bend at elbow, raise to shoulder height, lower slowly.','beginner'],
+ ['Pull-up','back','Lats, biceps','Pull-up bar','Dead hang, pull chest to bar, control the way down.','intermediate'],
+ ['Lat pulldown','back','Lats','Cable machine','Pull bar to upper chest, elbows down and back.','beginner'],
+ ['Bent-over row','back','Upper back, lats','Barbell or dumbbells','Hinge to 45 degrees, row to lower ribs, pause, lower.','intermediate'],
+ ['Single-arm dumbbell row','back','Lats, upper back','Dumbbell, bench','Hand and knee on bench, row to the hip.','beginner'],
+ ['Biceps curl','arms','Biceps','Dumbbells','Elbows fixed at sides, curl up, lower slowly.','beginner'],
+ ['Triceps pushdown','arms','Triceps','Cable machine','Elbows pinned, push down to full lockout.','beginner'],
+ ['Plank','core','Core','Bodyweight','Forearms down, body in a straight line, brace and breathe.','beginner'],
+ ['Dead bug','core','Deep core','Bodyweight','Lower back flat, extend opposite arm and leg slowly.','beginner'],
+ ['Hanging knee raise','core','Abs, hip flexors','Pull-up bar','Hang, curl knees to chest without swinging.','intermediate'],
+ ['Farmer carry','full_body','Grip, core, traps','Dumbbells or kettlebells','Heavy weights at sides, walk tall with short quick steps.','beginner'],
+ ['Kettlebell swing','conditioning','Glutes, hamstrings','Kettlebell','Hinge and snap hips to float the bell to chest height.','intermediate'],
+ ['Burpee','conditioning','Full body','Bodyweight','Chest to floor, jump feet in, jump up with hands overhead.','beginner'],
+ ['Wall ball','hybrid','Legs, shoulders','Medicine ball, wall','Squat deep, drive up and throw to target, catch into the next rep.','intermediate'],
+ ['Sled push','hybrid','Legs, conditioning','Sled','Low body angle, arms locked, drive with short powerful steps.','intermediate'],
+ ['Row erg intervals','cardio','Full body, aerobic','Rowing machine','Legs, body, arms on the drive; arms, body, legs on the return.','beginner'],
+ ['Easy run','cardio','Aerobic base','None','Conversational pace, relaxed shoulders, quick light steps.','beginner'],
+ ['Assault bike intervals','cardio','Full body','Air bike','Push and pull hard for the work interval, recover easy.','beginner'],
+ ['Hip flexor stretch','mobility','Hip flexors','None','Half-kneeling, squeeze the back glute, shift forward gently.','beginner'],
+ ['World\'s greatest stretch','mobility','Hips, thoracic spine','None','Lunge, elbow to instep, rotate the arm to the sky.','beginner'],
+ ['Box jump','functional','Legs, power','Plyo box','Swing arms, jump and land softly, step down.','intermediate'],
+ ['Turkish get-up','functional','Full body, shoulders','Kettlebell','Bell locked overhead, move step by step from lying to standing and back.','advanced'],
+];
+const CATS = [['chest','Chest'],['back','Back'],['shoulders','Shoulders'],['arms','Arms'],['legs','Legs'],['core','Core'],['full_body','Full body'],['conditioning','Conditioning'],['cardio','Cardio'],['mobility','Mobility'],['functional','Functional'],['hybrid','Hybrid']];
+const catName = c => (CATS.find(x => x[0] === c) || [, c])[1];
+
+// =====================================================================
+// DATA LAYER — same calls for on-device mode and Supabase.
+// list(table, match, {order, desc, inCol, inVals, limit})
+// =====================================================================
+const TABLES = ['profiles','clients','exercises','programmes','workouts','workout_exercises','workout_logs','set_logs','nutrition_plans','nutrition_logs','body_metrics','check_ins','messages','announcements','payments','enquiries','milestones','session_slots','bookings','settings'];
+
+function localApi() {
+  let db = store.get('forged-db');
+  if (!db) {
+    db = { users: [] }; TABLES.forEach(t => db[t] = []);
+    LIB.forEach(([name, category, m, eq, ins, difficulty]) => db.exercises.push({ id: uid(), name, category, muscle_groups: m.split(', '), equipment: eq.split(', '), instructions: ins, difficulty, video_url: '', created_at: new Date().toISOString() }));
+    store.set('forged-db', db);
+  }
+  TABLES.forEach(t => db[t] ||= []);
+  const save = () => store.set('forged-db', db);
+  // mirrors the database triggers: no overbooking, keep booked_count right
+  const recount = slotId => { const sl = db.session_slots.find(x => x.id === slotId); if (sl) sl.booked_count = db.bookings.filter(b => b.slot_id === slotId && b.status !== 'cancelled').length; };
+  const capCheck = (row) => { if (row.status === 'cancelled') return; const sl = db.session_slots.find(x => x.id === row.slot_id); const taken = db.bookings.filter(b => b.slot_id === row.slot_id && b.status !== 'cancelled' && b.id !== row.id).length; if (sl && taken >= sl.capacity) throw new Error('This session is full'); if (db.bookings.some(b => b.slot_id === row.slot_id && b.client_id === row.client_id && b.id !== row.id)) throw new Error('You have already booked this session'); };
+  const matches = (r, m) => Object.entries(m || {}).every(([k, v]) => r[k] === v);
+  return {
+    mode: 'device',
+    async list(t, m = {}, o = {}) {
+      let rows = db[t].filter(r => matches(r, m));
+      if (o.inCol) { const s = new Set(o.inVals); rows = rows.filter(r => s.has(r[o.inCol])); }
+      if (o.order) rows = rows.slice().sort((a, b) => (a[o.order] > b[o.order] ? 1 : a[o.order] < b[o.order] ? -1 : 0) * (o.desc ? -1 : 1));
+      if (o.limit) rows = rows.slice(0, o.limit);
+      return rows.map(r => ({ ...r }));
+    },
+    async one(t, m) { return (await this.list(t, m))[0] || null; },
+    async insert(t, row) { const r = { id: uid(), created_at: new Date().toISOString(), ...(t === 'session_slots' ? { booked_count: 0 } : {}), ...row }; if (t === 'bookings') capCheck(r); db[t].push(r); if (t === 'bookings') recount(r.slot_id); save(); return { ...r }; },
+    async update(t, id, patch) { const r = db[t].find(x => x.id === id); if (!r) throw new Error('Not found'); if (t === 'bookings') capCheck({ ...r, ...patch }); Object.assign(r, patch); if (t === 'bookings') recount(r.slot_id); save(); return { ...r }; },
+    async remove(t, id) { db[t] = db[t].filter(x => x.id !== id); save(); },
+    // auth
+    async signUp({ full_name, email, password }) {
+      email = email.trim().toLowerCase();
+      if (db.users.some(u => u.email === email)) throw new Error('An account with this email already exists.');
+      const id = uid();
+      db.users.push({ id, email, hash: await sha(password) });
+      const first = db.profiles.length === 0;
+      db.profiles.push({ id, role: first ? 'admin' : 'client', full_name, email, created_at: new Date().toISOString() });
+      if (!first) { db.clients.push({ id, coach_id: null, status: 'applicant', access_active: false, equipment: [], created_at: new Date().toISOString() }); }
+      save(); store.set('forged-session', id); return { id };
+    },
+    async signIn({ email, password }) {
+      const u = db.users.find(x => x.email === email.trim().toLowerCase());
+      if (!u || u.hash !== await sha(password)) throw new Error('Email or password is incorrect.');
+      store.set('forged-session', u.id); return { id: u.id };
+    },
+    async user() { const id = store.get('forged-session'); return id && db.users.some(u => u.id === id) ? { id } : null; },
+    async signOut() { store.del('forged-session'); },
+    async reset() { store.del('forged-db'); store.del('forged-session'); }
+  };
+}
+
+async function supaApi() {
+  await new Promise((ok, fail) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'; s.onload = ok; s.onerror = () => fail(new Error('Could not load Supabase')); document.head.appendChild(s); });
+  const sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+  const chk = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+  return {
+    mode: 'live', sb,
+    async list(t, m = {}, o = {}) {
+      let q = sb.from(t).select('*');
+      for (const [k, v] of Object.entries(m)) q = v === null ? q.is(k, null) : q.eq(k, v);
+      if (o.inCol) { if (!o.inVals.length) return []; q = q.in(o.inCol, o.inVals); }
+      if (o.order) q = q.order(o.order, { ascending: !o.desc });
+      if (o.limit) q = q.limit(o.limit);
+      return chk(await q) || [];
+    },
+    async one(t, m) { return (await this.list(t, m, { limit: 1 }))[0] || null; },
+    async insert(t, row) { return chk(await sb.from(t).insert(row).select().single()); },
+    async update(t, id, patch) { return chk(await sb.from(t).update(patch).eq('id', id).select().single()); },
+    async remove(t, id) { chk(await sb.from(t).delete().eq('id', id)); },
+    async signUp({ full_name, email, password }) {
+      const d = chk(await sb.auth.signUp({ email, password, options: { data: { full_name } } }));
+      if (!d.session) return { confirm: true };
+      return { id: d.user.id };
+    },
+    async signIn({ email, password }) { const d = chk(await sb.auth.signInWithPassword({ email, password })); return { id: d.user.id }; },
+    async user() { const { data } = await sb.auth.getSession(); return data.session ? { id: data.session.user.id } : null; },
+    async signOut() { await sb.auth.signOut(); },
+    async reset() {}
+  };
+}
+
+let api;
+const S = { me: null, profile: null, tab: 'home', view: null, stack: [], seg: {}, timer: null, draft: {} };
+const isCoach = () => S.profile && (S.profile.role === 'coach' || S.profile.role === 'admin');
+const hasAccess = c => !!(c && c.access_active && (!c.access_until || c.access_until >= today()));
+const rand = n => Array.from({ length: n }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+const money = c => 'R' + ((c || 0) / 100).toLocaleString('en-ZA', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const slotWhen = s => { const d = new Date(s.starts_at); return { day: d.getDate(), mon: d.toLocaleDateString('en-ZA', { month: 'short' }), wd: d.toLocaleDateString('en-ZA', { weekday: 'long' }), time: d.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' }) }; };
+async function myClient() { S.client = await api.one('clients', { id: S.me.id }); return S.client; }
+async function payInfo() { return (await api.one('settings', { key: 'payment_instructions' }))?.value || ''; }
+const payBox = (b, slot, info) => `<div class="pay"><p class="lab">Pay ${slot ? money(slot.price_cents) : ''} by EFT using this reference</p><b class="ref">${esc(b.reference)}</b>${info ? `<p class="muted" style="white-space:pre-wrap;margin-top:6px">${esc(info)}</p>` : '<p class="muted" style="margin-top:6px">Your coach will send banking details.</p>'}<p class="muted" style="margin-top:6px;font-size:13px">Your coach confirms once the payment reflects, then switches on your access.</p></div>`;
+const CAL = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/></svg>';
+const LOCK_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2" fill="none" stroke="#39FF14" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#39FF14" stroke-width="2"/></svg>';
+function lockedScreen(title) {
+  return shell('', `<h2 style="font-size:30px;margin-bottom:14px">${esc(title)}</h2><div class="card hot"><div class="lock">${LOCK_ICON}</div><h2>Unlocks when your coaching starts</h2><p class="muted" style="margin-top:6px">Book a session and pay by EFT. As soon as your coach confirms your payment, your programme, nutrition and progress tracking switch on here.</p><button class="btn" style="margin-top:14px" data-act="book">Book a session</button></div>`);
+}
+
+// ---------- shared queries ----------
+async function activeProgramme(cid) {
+  const ps = await api.list('programmes', { client_id: cid, status: 'active' }, { order: 'created_at', desc: true });
+  return ps[0] || null;
+}
+async function programmeTree(pid) {
+  const ws = await api.list('workouts', { programme_id: pid });
+  ws.sort((a, b) => a.week - b.week || a.day - b.day);
+  const wes = await api.list('workout_exercises', {}, { inCol: 'workout_id', inVals: ws.map(w => w.id) });
+  ws.forEach(w => w.items = wes.filter(x => x.workout_id === w.id).sort((a, b) => a.position - b.position));
+  return ws;
+}
+let exCache = null;
+async function exercises(refresh) { if (!exCache || refresh) exCache = (await api.list('exercises')).sort((a, b) => a.name.localeCompare(b.name)); return exCache; }
+const exName = (id) => exCache?.find(x => x.id === id)?.name || 'Exercise';
+async function clientSets(cid) {
+  const logs = await api.list('workout_logs', { client_id: cid }, { order: 'completed_at', desc: true });
+  const sets = await api.list('set_logs', {}, { inCol: 'workout_log_id', inVals: logs.map(l => l.id) });
+  return { logs, sets };
+}
+function prsFrom(logs, sets) {
+  const when = Object.fromEntries(logs.map(l => [l.id, l.completed_at]));
+  const best = {};
+  sets.forEach(s => { if (!s.load_kg || !s.reps) return; const v = e1rm(s.load_kg, s.reps); if (!best[s.exercise_id] || v > best[s.exercise_id].v) best[s.exercise_id] = { v, kg: s.load_kg, reps: s.reps, at: when[s.workout_log_id] }; });
+  return best;
+}
+function weekCounts(logs, n = 8) {
+  const out = []; const start = new Date(monday() + 'T00:00:00');
+  for (let i = n - 1; i >= 0; i--) {
+    const a = new Date(start); a.setDate(a.getDate() - 7 * i); const b = new Date(a); b.setDate(b.getDate() + 7);
+    out.push({ label: fmtDate(ymd(a)), n: logs.filter(l => { const t = new Date(l.completed_at); return t >= a && t < b; }).length });
+  }
+  return out;
+}
+async function unreadFor(cid) {
+  const ms = await api.list('messages', { client_id: cid });
+  return ms.filter(m => m.sender_id !== S.me.id && !m.read_at).length;
+}
+
+// ---------- icons ----------
+const I = {
+ home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+ train: '<path d="M2 12h20M5 7v10M8 5v14M16 5v14M19 7v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ fuel: '<path d="M12 3c3 4 6 6.5 6 11a6 6 0 0 1-12 0c0-3 1.5-5 3-6.5.3 2 1.2 3 2.5 3.5C11 8 11.5 5.5 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+ prog: '<path d="M3 20h18M6 16v-4M11 16V8M16 16v-6M20 16V5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ me: '<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ users: '<circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 20c.8-3.6 3.4-6 7-6s6.2 2.4 7 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .8 3.4 2.8 4 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ clip: '<rect x="5" y="4" width="14" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M19 19v2H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+ more: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>',
+};
+const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
+const LOGO = '<svg width="28" height="28" viewBox="0 0 34 34" aria-hidden="true"><path d="M4 6h26l-4 7H11l-1.6 3H22l-3.6 6h-8.6L6 28H2z" fill="#39FF14"/><path d="M20 22h12l-3 6H17z" fill="#C9CCD1"/></svg>';
+
+const CLIENT_TABS = [['home','Home','home'],['train','Train','train'],['fuel','Fuel','fuel'],['progress','Progress','prog'],['profile','Profile','me']];
+const COACH_TABS = [['home','Home','home'],['clients','Clients','users'],['programmes','Programmes','clip'],['library','Library','book'],['more','More','more']];
+
+// ---------- charts ----------
+function lineChart(points, unit) {
+  if (points.length < 2) return '<div class="empty">Log at least two entries to see your trend.</div>';
+  const W = 520, H = 180, P = 28; const ys = points.map(p => p.y); const lo = Math.min(...ys), hi = Math.max(...ys); const span = hi - lo || 1;
+  const X = i => P + i * (W - 2 * P) / (points.length - 1), Y = v => H - P - (v - lo) / span * (H - 2 * P);
+  const d = points.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p.y).toFixed(1)).join('');
+  const last = points.at(-1);
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trend"><line x1="${P}" x2="${W - P}" y1="${H - P}" y2="${H - P}" stroke="#2C2E33"/><text x="${P}" y="14" fill="#9A9CA3" font-size="12">${esc(hi)} ${unit}</text><text x="${P}" y="${H - 8}" fill="#9A9CA3" font-size="12">${esc(lo)} ${unit}</text><path d="${d}" fill="none" stroke="#39FF14" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${points.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.y)}" r="${i === points.length - 1 ? 5 : 3}" fill="${i === points.length - 1 ? '#8CFF66' : '#39FF14'}"/>`).join('')}<text x="${W - P}" y="${H - 8}" text-anchor="end" fill="#9A9CA3" font-size="12">${esc(fmtDate(last.x))}</text></svg></div>`;
+}
+function weekBars(w) {
+  const max = Math.max(1, ...w.map(x => x.n));
+  return `<div class="wkbars">${w.map((x, i) => `<div><span>${x.n}</span><i class="${i === w.length - 1 ? 'hi' : ''}" style="height:${x.n / max * 70}%"></i><span>${esc(x.label)}</span></div>`).join('')}</div>`;
+}
+
+// =====================================================================
+// RENDER
+// =====================================================================
+const app = $('#app');
+function shell(title, body, { back = false, actions = '' } = {}) {
+  const tabs = isCoach() ? COACH_TABS : CLIENT_TABS;
+  const head = back
+    ? `<button class="back" data-act="back" aria-label="Back"><span class="chev" style="transform:rotate(135deg)"></span></button><h1>${esc(title)}</h1>${actions}`
+    : `<div class="mark">${LOGO}<span>FORGED</span></div>${actions}`;
+  return `<header class="top">${head}</header><main class="page">${S.timer ? timerHtml() : ''}${body}</main>
+  <nav class="tabs" aria-label="Main">${tabs.map(([k, l, ic]) => `<button data-act="tab:${k}" ${S.tab === k && !S.view ? 'aria-current="page"' : ''}>${icon(ic)}${l}${S.badges?.[k] ? `<span class="dot">${S.badges[k]}</span>` : ''}</button>`).join('')}</nav>`;
+}
+function timerHtml() { const left = Math.max(0, Math.ceil((S.timer.end - Date.now()) / 1000)); return `<div class="timer" id="timer"><span>Rest</span><b id="tleft">${Math.floor(left / 60)}:${pad(left % 60)}</b><button data-act="stoptimer">Skip</button></div>`; }
+
+async function render() {
+  try {
+    if (!S.me) { app.innerHTML = authView(); return; }
+    const v = S.view;
+    let html;
+    if (v) html = await VIEWS[v.name](v);
+    else html = await (isCoach() ? COACH : CLIENT)[S.tab]();
+    app.innerHTML = html;
+    if (!S.keepScroll) window.scrollTo(0, 0);
+    S.keepScroll = false;
+  } catch (err) {
+    console.error(err);
+    app.innerHTML = shell('Error', `<div class="card"><h2>Something went wrong</h2><p class="muted" style="margin-top:8px">${esc(err.message)}</p><button class="btn ghost" style="margin-top:14px" data-act="tab:home">Back to home</button></div>`);
+  }
+}
+const go = (name, data = {}) => { if (S.view) S.stack.push(S.view); S.view = { name, ...data }; render(); };
+
+// ---------- auth ----------
+function authView() {
+  const mode = S.authMode || 'signup';
+  return `<div class="auth">
+   <div>${LOGO}</div>
+   <div class="big" style="margin-top:18px">Built through discipline.<span>Defined by performance.</span></div>
+   <div class="tagl"><span>Strength</span><b>/</b><span>Discipline</span><b>/</b><span>Performance</span><b>/</b><span>Transformation</span></div>
+   <div class="seg"><button data-act="authmode:signup" ${mode === 'signup' ? 'aria-current="true"' : ''}>Join FORGED</button><button data-act="authmode:login" ${mode === 'login' ? 'aria-current="true"' : ''}>Sign in</button></div>
+   <form class="f" data-form="${mode}" novalidate>
+    ${mode === 'signup' ? '<label>Full name<input name="full_name" required minlength="2" autocomplete="name"></label>' : ''}
+    <label>Email<input name="email" type="email" required autocomplete="email"></label>
+    <label>Password<input name="password" type="password" required minlength="8" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"></label>
+    ${mode === 'signup' ? '<label class="chk"><input type="checkbox" name="consent" required><span>I agree that FORGED may store my details to provide coaching, in line with POPIA. Only my coach and I can see my information.</span></label>' : ''}
+    <p class="muted" id="autherr" role="alert" style="color:var(--bad)"></p>
+    <button class="btn" type="submit">${mode === 'signup' ? 'Start your transformation' : 'Sign in'}</button>
+   </form>
+   ${LIVE ? '' : '<p class="demo">On-device mode: accounts and data are saved in this browser only until the FORGED database is connected. The first account created here becomes the coach (admin) account.</p>'}
+  </div>`;
+}
+
+// =====================================================================
+// CLIENT SCREENS
+// =====================================================================
+const CLIENT = {
+  async home() {
+    const me = S.me.id;
+    const c = await myClient();
+    if (!hasAccess(c)) return lockedHome();
+    const [prog, logs, ann, unread, ci] = await Promise.all([activeProgramme(me), api.list('workout_logs', { client_id: me }), api.list('announcements', { published: true }, { order: 'created_at', desc: true, limit: 3 }), unreadFor(me), api.one('check_ins', { client_id: me, week_of: monday() })]);
+    S.badges = { profile: unread || 0 };
+    let next = null, perWeek = 0;
+    if (prog) {
+      const ws = await programmeTree(prog.id);
+      const done = new Set(logs.map(l => l.workout_id));
+      next = ws.find(w => !done.has(w.id));
+      perWeek = ws.filter(w => w.week === 1).length;
+    }
+    const wk = weekCounts(logs, 1)[0].n;
+    const first = (S.profile.full_name || '').split(' ')[0];
+    const hr = new Date().getHours();
+    return shell('', `
+      <p class="lab">${hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + esc(first) : ''}</p>
+      <h2 style="font-size:32px;margin:2px 0 16px">Let's get to work</h2>
+      ${next ? `<div class="card hot"><p class="lab">Today · Week ${next.week} · Day ${next.day}</p><h2 style="margin:4px 0 6px">${esc(next.title)}</h2><p class="muted">${next.items.length} exercises${next.notes ? ' · ' + esc(next.notes) : ''}</p><button class="btn" style="margin-top:14px" data-act="workout:${next.id}">Start workout</button></div>`
+        : prog ? `<div class="card hot"><h2>Programme complete</h2><p class="muted" style="margin-top:6px">Every session in ${esc(prog.name)} is logged. Your coach will set your next block.</p></div>`
+        : `<div class="card"><h2>Your programme is being built</h2><p class="muted" style="margin-top:6px">Your coach will publish your personal programme here. Meanwhile, complete your profile so it fits you perfectly.</p><button class="btn ghost" style="margin-top:14px" data-act="tab:profile">Complete profile</button></div>`}
+      <div class="stats"><div class="stat"><b>${wk}${perWeek ? '/' + perWeek : ''}</b><span>Sessions this week</span></div><div class="stat"><b>${logs.length}</b><span>Workouts logged</span></div><div class="stat"><b>${streak(logs)}</b><span>Week streak</span></div></div>
+      ${!ci ? `<button class="item" data-act="checkin"><span class="tick" style="border-color:var(--or);color:var(--or)">!</span><span class="grow"><b>Weekly check-in due</b><small>Two minutes. Your coach replies personally.</small></span><span class="chev"></span></button>` : `<div class="item" style="cursor:default"><span class="tick on">✓</span><span class="grow"><b>Check-in submitted</b><small>${ci.coach_response ? 'Your coach has replied' : 'Waiting for your coach'}</small></span></div>`}
+      ${await nextBookingItem()}
+      <button class="item" data-act="messages:${me}" style="margin-top:8px"><span class="tick">✉</span><span class="grow"><b>Messages with your coach</b><small>${unread ? unread + ' new' : 'Ask anything, any time'}</small></span><span class="chev"></span></button>
+      ${ann.length ? `<div class="sec-t"><h2>From your coach</h2></div>${ann.map(a => `<div class="card"><p class="lab">${esc(fmtDate(a.created_at))}</p><h3 style="margin:4px 0">${esc(a.title)}</h3><p class="muted" style="white-space:pre-wrap">${esc(a.body)}</p></div>`).join('')}` : ''}
+    `);
+  },
+  async train() {
+    const me = S.me.id;
+    if (!hasAccess(await myClient())) return lockedScreen('Train');
+    const prog = await activeProgramme(me);
+    const logs = await api.list('workout_logs', { client_id: me }, { order: 'completed_at', desc: true });
+    await exercises();
+    let body = '';
+    if (!prog) body = '<div class="empty">No programme yet. Your coach will publish it here.</div>';
+    else {
+      const ws = await programmeTree(prog.id);
+      const done = new Set(logs.map(l => l.workout_id));
+      const weeks = [...new Set(ws.map(w => w.week))];
+      const cur = S.seg.trainWeek && weeks.includes(S.seg.trainWeek) ? S.seg.trainWeek : (ws.find(w => !done.has(w.id))?.week || weeks[0]);
+      body = `<div class="card"><p class="lab">Current programme</p><h2 style="margin-top:4px">${esc(prog.name)}</h2>${prog.goal ? `<p class="muted" style="margin-top:4px">${esc(prog.goal)}</p>` : ''}${prog.notes ? `<p class="muted" style="margin-top:8px;white-space:pre-wrap">${esc(prog.notes)}</p>` : ''}<div class="bar" style="margin-top:12px"><i style="width:${ws.length ? Math.round(ws.filter(w => done.has(w.id)).length / ws.length * 100) : 0}%"></i></div><p class="muted" style="margin-top:6px">${ws.filter(w => done.has(w.id)).length} of ${ws.length} sessions complete</p></div>
+      ${weeks.length > 1 ? `<div class="seg">${weeks.map(w => `<button data-act="trainweek:${w}" ${w === cur ? 'aria-current="true"' : ''}>Week ${w}</button>`).join('')}</div>` : ''}
+      <div class="list">${ws.filter(w => w.week === cur).map(w => `<button class="item" data-act="workout:${w.id}"><span class="tick ${done.has(w.id) ? 'on' : ''}">${done.has(w.id) ? '✓' : w.day}</span><span class="grow"><b>${esc(w.title)}</b><small>Day ${w.day} · ${w.items.length} exercises</small></span><span class="chev"></span></button>`).join('') || '<div class="empty">No sessions this week.</div>'}</div>`;
+    }
+    const hist = logs.slice(0, 8);
+    body += `<div class="sec-t"><h2>History</h2></div>${hist.length ? `<div class="list">${hist.map(l => `<button class="item" data-act="logview:${l.id}"><span class="grow"><b>${esc(l.title || 'Workout')}</b><small>${esc(fmtTime(l.completed_at))}${l.session_rpe ? ' · RPE ' + l.session_rpe : ''}</small></span><span class="chev"></span></button>`).join('')}</div>` : '<div class="empty">Completed workouts will appear here.</div>'}`;
+    return shell('', `<h2 style="font-size:30px;margin-bottom:14px">Train</h2>${body}`);
+  },
+  async fuel() {
+    const me = S.me.id;
+    if (!hasAccess(await myClient())) return lockedScreen('Fuel');
+    const [plan, log] = await Promise.all([api.list('nutrition_plans', { client_id: me, is_active: true }, { order: 'created_at', desc: true }).then(r => r[0]), api.one('nutrition_logs', { client_id: me, log_date: today() })]);
+    const L = log || { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, water_ml: 0 };
+    const row = (lab, val, tgt, unit) => `<div style="margin-top:12px"><div class="sp"><span>${lab}</span><span class="muted"><b style="color:var(--ink)">${val || 0}</b>${tgt ? ' / ' + tgt : ''} ${unit}</span></div><div class="bar" style="margin-top:6px"><i style="width:${tgt ? Math.min(100, Math.round((val || 0) / tgt * 100)) : 0}%"></i></div></div>`;
+    return shell('', `<h2 style="font-size:30px;margin-bottom:14px">Fuel</h2>
+      <div class="card"><div class="sp"><h3>Today</h3><span class="muted">${esc(fmtDate(today()))}</span></div>
+        ${row('Calories', L.calories, plan?.calories, 'kcal')}${row('Protein', L.protein_g, plan?.protein_g, 'g')}${row('Carbs', L.carbs_g, plan?.carbs_g, 'g')}${row('Fat', L.fat_g, plan?.fat_g, 'g')}${row('Water', L.water_ml, plan?.water_ml, 'ml')}
+        <div class="g3" style="margin-top:14px"><button class="btn ghost sm" style="width:100%" data-act="water:250">+250 ml</button><button class="btn ghost sm" style="width:100%" data-act="water:500">+500 ml</button><button class="btn ghost sm" style="width:100%" data-act="water:-250">−250 ml</button></div>
+        ${!plan ? '<p class="muted" style="margin-top:12px">Your coach has not set targets yet. You can still log.</p>' : ''}</div>
+      <div class="card"><h3>Add food</h3><form class="f" data-form="food" style="margin-top:10px"><label>What did you eat? (optional)<input name="what" placeholder="e.g. chicken, rice and veg"></label><div class="g4"><label>kcal<input name="calories" inputmode="numeric" type="number" min="0"></label><label>Protein<input name="protein_g" inputmode="numeric" type="number" min="0"></label><label>Carbs<input name="carbs_g" inputmode="numeric" type="number" min="0"></label><label>Fat<input name="fat_g" inputmode="numeric" type="number" min="0"></label></div><button class="btn" type="submit">Add to today</button></form></div>
+      ${log?.notes ? `<details class="card"><summary>Today's food notes</summary><p class="muted" style="margin-top:8px;white-space:pre-wrap">${esc(log.notes)}</p></details>` : ''}
+      ${plan?.guidance ? `<div class="card"><h3>Coach guidance</h3><p class="muted" style="margin-top:6px;white-space:pre-wrap">${esc(plan.guidance)}</p></div>` : ''}
+      ${plan?.meal_plan_text ? `<div class="card"><h3>Meal plan</h3><p class="muted" style="margin-top:6px;white-space:pre-wrap">${esc(plan.meal_plan_text)}</p></div>` : ''}
+      <p class="muted" style="font-size:12px;margin-top:6px">Nutrition guidance is general coaching to support your training, not medical or dietetic treatment.</p>`);
+  },
+  async progress() {
+    const me = S.me.id;
+    if (!hasAccess(await myClient())) return lockedScreen('Progress');
+    const [metrics, { logs, sets }, cis] = await Promise.all([api.list('body_metrics', { client_id: me }, { order: 'measured_on' }), clientSets(me), api.list('check_ins', { client_id: me }, { order: 'week_of', desc: true, limit: 6 })]);
+    await exercises();
+    const prs = Object.entries(prsFrom(logs, sets)).sort((a, b) => b[1].v - a[1].v).slice(0, 8);
+    const seg = S.seg.prog || 'body';
+    const segs = `<div class="seg"><button data-act="pseg:body" ${seg === 'body' ? 'aria-current="true"' : ''}>Body</button><button data-act="pseg:strength" ${seg === 'strength' ? 'aria-current="true"' : ''}>Strength</button><button data-act="pseg:checkins" ${seg === 'checkins' ? 'aria-current="true"' : ''}>Check-ins</button></div>`;
+    let body = '';
+    if (seg === 'body') {
+      const w = metrics.filter(m => m.weight_kg != null);
+      const first = w[0]?.weight_kg, last = w.at(-1)?.weight_kg;
+      body = `<div class="stats two"><div class="stat"><b>${last ?? '–'}</b><span>Current kg</span></div><div class="stat"><b>${first != null && last != null ? (last - first > 0 ? '+' : '') + (Math.round((last - first) * 10) / 10) : '–'}</b><span>Change since start (kg)</span></div></div>
+      <div class="card"><h3>Body weight</h3>${lineChart(w.slice(-16).map(m => ({ x: m.measured_on, y: m.weight_kg })), 'kg')}</div>
+      <div class="card"><h3>Log measurements</h3><form class="f" data-form="metric" style="margin-top:10px"><div class="g2"><label>Date<input name="measured_on" type="date" value="${today()}" required max="${today()}"></label><label>Weight (kg)<input name="weight_kg" type="number" step="0.1" min="20" max="400" inputmode="decimal" required></label></div><div class="g3"><label>Waist cm<input name="waist_cm" type="number" step="0.5" inputmode="decimal"></label><label>Chest cm<input name="chest_cm" type="number" step="0.5" inputmode="decimal"></label><label>Hips cm<input name="hips_cm" type="number" step="0.5" inputmode="decimal"></label></div><button class="btn" type="submit">Save</button></form></div>
+      ${metrics.length ? `<details class="card"><summary>All entries (${metrics.length})</summary>${metrics.slice().reverse().map(m => `<div class="pr"><span>${esc(fmtDate(m.measured_on))}</span><span class="muted">${m.weight_kg ?? '–'} kg${Object.entries(m.measurements || {}).map(([k, v]) => ` · ${esc(k.replace('_cm', ''))} ${esc(v)}`).join('')}</span></div>`).join('')}</details>` : ''}`;
+    } else if (seg === 'strength') {
+      body = `<div class="card"><h3>Sessions per week</h3>${weekBars(weekCounts(logs))}</div>
+      <div class="card"><h3>Personal records</h3><p class="muted">Best estimated one-rep max from your logged sets.</p>${prs.length ? prs.map(([id, p]) => `<div class="pr"><span>${esc(exName(id))}<br><small class="muted">${p.kg} kg × ${p.reps} · ${esc(fmtDate(p.at))}</small></span><b>${p.v} kg</b></div>`).join('') : '<div class="empty" style="margin-top:10px">Log weighted sets to see your records.</div>'}</div>`;
+    } else {
+      body = `<button class="btn" data-act="checkin">${(await api.one('check_ins', { client_id: me, week_of: monday() })) ? 'Edit this week\'s check-in' : 'Submit weekly check-in'}</button><div style="height:12px"></div>
+      ${cis.length ? cis.map(c => `<div class="card"><div class="sp"><h3>Week of ${esc(fmtDate(c.week_of))}</h3>${c.coach_response ? '<span class="badge go">Replied</span>' : '<span class="badge">Sent</span>'}</div><p class="muted" style="margin-top:6px">Energy ${c.energy ?? '–'}/10 · Training ${c.training_consistency ?? '–'}/10 · Nutrition ${c.nutrition_consistency ?? '–'}/10${c.weight_kg ? ' · ' + c.weight_kg + ' kg' : ''}</p>${c.coach_response ? `<div style="margin-top:10px;padding:10px 12px;border-left:2px solid var(--or);background:var(--s2);border-radius:0 8px 8px 0"><p class="lab">Coach</p><p style="white-space:pre-wrap">${esc(c.coach_response)}</p></div>` : ''}</div>`).join('') : '<div class="empty">Your check-ins and coach replies will appear here.</div>'}`;
+    }
+    return shell('', `<h2 style="font-size:30px;margin-bottom:14px">Progress</h2>${segs}${body}`);
+  },
+  async profile() {
+    const me = S.me.id;
+    const [c, unread] = await Promise.all([api.one('clients', { id: me }), unreadFor(me)]);
+    const C = c || {};
+    const eq = ['Full gym', 'Home gym', 'Dumbbells', 'Kettlebells', 'Bands', 'Bodyweight only', 'Rower', 'Bike', 'Treadmill'];
+    return shell('', `<h2 style="font-size:30px;margin-bottom:14px">Profile</h2>
+      <button class="item" data-act="messages:${me}"><span class="tick">✉</span><span class="grow"><b>Messages with your coach</b><small>${unread ? unread + ' new' : 'Open conversation'}</small></span><span class="chev"></span></button>
+      <button class="item" data-act="book" style="margin-top:8px"><span class="tick">${CAL}</span><span class="grow"><b>Book a session</b><small>Sessions, bookings and payment references</small></span><span class="chev"></span></button>
+      <div class="card" style="margin-top:12px"><h3>Your details</h3><form class="f" data-form="profile" style="margin-top:10px">
+        <label>Full name<input name="full_name" value="${esc(S.profile.full_name)}" required></label>
+        <div class="g2"><label>Phone<input name="phone" type="tel" value="${esc(S.profile.phone)}"></label><label>Date of birth<input name="date_of_birth" type="date" value="${esc(C.date_of_birth)}"></label></div>
+        <div class="g2"><label>Height (cm)<input name="height_cm" type="number" step="0.5" value="${esc(C.height_cm)}"></label><label>Starting weight (kg)<input name="start_weight_kg" type="number" step="0.1" value="${esc(C.start_weight_kg)}"></label></div>
+        <label>Training experience<select name="experience">${['', 'New to training', 'Under 1 year', '1 to 3 years', '3+ years'].map(x => `<option ${C.experience === x ? 'selected' : ''} value="${x}">${x || 'Choose'}</option>`).join('')}</select></label>
+        <label>Goals<textarea name="goals" placeholder="What do you want to achieve?">${esc(C.goals)}</textarea></label>
+        <label>Availability<input name="availability" value="${esc(C.availability)}" placeholder="e.g. Mon, Wed, Fri mornings"></label>
+        <fieldset style="border:0;padding:0;margin:0"><legend class="lab" style="margin-bottom:6px">Equipment</legend><div class="chips">${eq.map(x => `<label><input type="checkbox" name="equipment" value="${x}" ${(C.equipment || []).includes(x) ? 'checked' : ''}>${x}</label>`).join('')}</div></fieldset>
+        <label>Injuries, limitations or health considerations<textarea name="limitations" placeholder="Only what your coach needs to train you safely">${esc(C.limitations)}</textarea></label>
+        <label class="chk"><input type="checkbox" name="health_consent" ${C.health_consent_at ? 'checked' : ''}><span>I consent to FORGED storing any health information I share above so my coach can adapt my training.</span></label>
+        <button class="btn" type="submit">Save profile</button></form></div>
+      <div class="card"><h3>Install the app</h3><p class="muted" style="margin-top:6px">iPhone: open in Safari, tap Share, then Add to Home Screen. Android: open in Chrome, tap the menu, then Install app.</p></div>
+      <details class="card"><summary>My data (POPIA)</summary><p class="muted" style="margin:8px 0">Everything stored about you. Copy it any time, or ask your coach to delete your account.</p><button class="btn ghost sm" data-act="mydata">Show my data</button><div id="mydata"></div></details>
+      <button class="btn ghost" data-act="signout">Sign out</button>`);
+  }
+};
+async function lockedHome() {
+  const me = S.me.id;
+  const [bks, unread, info] = await Promise.all([api.list('bookings', { client_id: me }, { order: 'created_at', desc: true }), unreadFor(me), payInfo()]);
+  S.badges = { profile: unread || 0 };
+  const pending = bks.filter(b => b.status === 'pending_payment');
+  const slots = pending.length ? await api.list('session_slots', {}, { inCol: 'id', inVals: pending.map(b => b.slot_id) }) : [];
+  const first = (S.profile.full_name || '').split(' ')[0];
+  return shell('', `<p class="lab">Welcome${first ? ', ' + esc(first) : ''}</p><h2 style="font-size:32px;margin:2px 0 16px">Let's get you started</h2>
+    <div class="card hot"><div class="lock">${LOCK_ICON}</div><h2>Your coaching is not switched on yet</h2>
+      <ol class="muted" style="margin:10px 0 0;padding-left:20px;display:grid;gap:6px"><li><b style="color:var(--ink)">Book a session</b> that suits you.</li><li><b style="color:var(--ink)">Pay by EFT</b> using your booking reference.</li><li><b style="color:var(--ink)">Your coach confirms</b> the payment and switches on your access.</li></ol>
+      <button class="btn" style="margin-top:14px" data-act="book">Book a session</button></div>
+    ${pending.map(b => { const sl = slots.find(x => x.id === b.slot_id); return `<div class="card"><p class="lab">Awaiting payment</p><h3 style="margin-top:4px">${esc(sl?.title || 'Session')}</h3>${sl ? `<p class="muted">${esc(slotWhen(sl).wd)} ${esc(fmtDate(sl.starts_at))} · ${esc(slotWhen(sl).time)}</p>` : ''}${payBox(b, sl, info)}</div>`; }).join('')}
+    ${bks.some(b => b.status === 'confirmed') ? '<div class="card"><h3>Payment confirmed</h3><p class="muted" style="margin-top:6px">Your booking is confirmed. Your coach will switch on your app access shortly.</p></div>' : ''}
+    <button class="item" data-act="messages:${me}"><span class="tick">✉</span><span class="grow"><b>Message your coach</b><small>${unread ? unread + ' new' : 'Questions before you start?'}</small></span><span class="chev"></span></button>
+    <button class="item" data-act="tab:profile" style="margin-top:8px"><span class="tick">✎</span><span class="grow"><b>Complete your profile</b><small>Goals, equipment and any injuries</small></span><span class="chev"></span></button>`);
+}
+async function nextBookingItem() {
+  const bks = (await api.list('bookings', { client_id: S.me.id })).filter(b => b.status === 'confirmed' || b.status === 'pending_payment');
+  if (!bks.length) return `<button class="item" data-act="book" style="margin-top:8px"><span class="tick">${CAL}</span><span class="grow"><b>Book a session</b><small>See available times</small></span><span class="chev"></span></button>`;
+  const slots = await api.list('session_slots', {}, { inCol: 'id', inVals: bks.map(b => b.slot_id) });
+  const up = bks.map(b => ({ b, s: slots.find(x => x.id === b.slot_id) })).filter(x => x.s && new Date(x.s.starts_at) >= new Date(Date.now() - 36e5)).sort((a, z) => a.s.starts_at.localeCompare(z.s.starts_at))[0];
+  if (!up) return `<button class="item" data-act="book" style="margin-top:8px"><span class="tick">${CAL}</span><span class="grow"><b>Book a session</b><small>See available times</small></span><span class="chev"></span></button>`;
+  const w = slotWhen(up.s);
+  return `<button class="item" data-act="book" style="margin-top:8px"><span class="tick ${up.b.status === 'confirmed' ? 'on' : ''}">${CAL}</span><span class="grow"><b>${esc(up.s.title)} · ${esc(w.wd)} ${esc(w.time)}</b><small>${up.b.status === 'confirmed' ? 'Confirmed' : 'Awaiting EFT payment · ref ' + esc(up.b.reference)}</small></span><span class="chev"></span></button>`;
+}
+function streak(logs) {
+  const w = weekCounts(logs, 52); let s = 0;
+  for (let i = w.length - 1; i >= 0; i--) { if (w[i].n > 0) s++; else if (i === w.length - 1) continue; else break; }
+  return s;
+}
+
+// =====================================================================
+// COACH SCREENS
+// =====================================================================
+async function rosterData() {
+  const [clients, profiles] = await Promise.all([api.list('clients'), api.list('profiles')]);
+  const pmap = Object.fromEntries(profiles.map(p => [p.id, p]));
+  return clients.map(c => ({ ...c, p: pmap[c.id] || { full_name: 'Client' } })).sort((a, b) => (a.p.full_name || '').localeCompare(b.p.full_name || ''));
+}
+const COACH = {
+  async home() {
+    const roster = await rosterData();
+    const ids = roster.map(r => r.id);
+    const [cis, logs, msgs, enq] = await Promise.all([api.list('check_ins', {}, { inCol: 'client_id', inVals: ids, order: 'created_at', desc: true }), api.list('workout_logs', {}, { inCol: 'client_id', inVals: ids }), api.list('messages', {}, { inCol: 'client_id', inVals: ids }), api.list('enquiries', { status: 'new' })]);
+    const pending = cis.filter(c => !c.reviewed_at);
+    const bks = await api.list('bookings', { status: 'pending_payment' });
+    const slotsP = await api.list('session_slots', {}, { inCol: 'id', inVals: bks.map(b => b.slot_id) });
+    const newbies = roster.filter(r => !hasAccess(r) && r.status !== 'archived');
+    const unread = msgs.filter(m => m.sender_id !== S.me.id && !m.read_at);
+    S.badges = { clients: unread.length || 0, more: (enq.length + bks.length) || 0 };
+    const wkStart = new Date(monday() + 'T00:00:00');
+    const name = id => roster.find(r => r.id === id)?.p.full_name || 'Client';
+    const quiet = roster.filter(r => r.status === 'active').filter(r => { const l = logs.filter(x => x.client_id === r.id).sort((a, b) => b.completed_at.localeCompare(a.completed_at))[0]; return !l || (Date.now() - new Date(l.completed_at)) > 7 * 864e5; });
+    return shell('', `<p class="lab">Coach dashboard</p><h2 style="font-size:32px;margin:2px 0 16px">${esc((S.profile.full_name || 'Coach').split(' ')[0])}'s business</h2>
+      <div class="stats"><div class="stat"><b>${roster.filter(r => r.status === 'active').length}</b><span>Active clients</span></div><div class="stat"><b>${logs.filter(l => new Date(l.completed_at) >= wkStart).length}</b><span>Sessions this week</span></div><div class="stat"><b>${pending.length}</b><span>Check-ins to review</span></div></div>
+      <div class="sec-t"><h2>Awaiting EFT payment</h2></div>${bks.length ? `<div class="list">${bks.map(b => { const sl = slotsP.find(x => x.id === b.slot_id); return `<button class="item" data-act="more:sessions"><span class="tick" style="border-color:var(--warn);color:var(--warn)">R</span><span class="grow"><b>${esc(name(b.client_id))} · ${sl ? money(sl.price_cents) : ''}</b><small>${esc(sl?.title || 'Session')} · ref ${esc(b.reference)}</small></span><span class="chev"></span></button>`; }).join('')}</div>` : '<div class="empty">No payments waiting.</div>'}
+      ${newbies.length ? `<div class="sec-t"><h2>Without access</h2></div><div class="list">${newbies.map(r => `<button class="item" data-act="client:${r.id}"><span class="tick">${LOCK_ICON.replace('width="26" height="26"', 'width="14" height="14"')}</span><span class="grow"><b>${esc(r.p.full_name)}</b><small>${r.status === 'applicant' ? 'New sign-up' : 'Access off'}</small></span><span class="chev"></span></button>`).join('')}</div>` : ''}
+      <div class="sec-t"><h2>Check-ins to review</h2></div>${pending.length ? `<div class="list">${pending.map(c => `<button class="item" data-act="client:${c.client_id}:checkins"><span class="tick" style="border-color:var(--or);color:var(--or)">!</span><span class="grow"><b>${esc(name(c.client_id))}</b><small>Week of ${esc(fmtDate(c.week_of))} · energy ${c.energy ?? '–'}/10</small></span><span class="chev"></span></button>`).join('')}</div>` : '<div class="empty">All caught up.</div>'}
+      <div class="sec-t"><h2>Unread messages</h2></div>${unread.length ? `<div class="list">${[...new Set(unread.map(m => m.client_id))].map(cid => `<button class="item" data-act="messages:${cid}"><span class="tick">✉</span><span class="grow"><b>${esc(name(cid))}</b><small>${unread.filter(m => m.client_id === cid).length} new</small></span><span class="chev"></span></button>`).join('')}</div>` : '<div class="empty">No unread messages.</div>'}
+      <div class="sec-t"><h2>Needs a nudge</h2></div>${quiet.length ? `<div class="list">${quiet.map(r => `<button class="item" data-act="client:${r.id}"><span class="tick">·</span><span class="grow"><b>${esc(r.p.full_name)}</b><small>No workout logged in 7 days</small></span><span class="chev"></span></button>`).join('')}</div>` : '<div class="empty">Every active client trained this week.</div>'}
+      ${enq.length ? `<button class="item" style="margin-top:12px" data-act="more:enquiries"><span class="tick" style="border-color:var(--or);color:var(--or)">${enq.length}</span><span class="grow"><b>New website enquiries</b><small>Applications waiting for a reply</small></span><span class="chev"></span></button>` : ''}`);
+  },
+  async clients() {
+    const roster = await rosterData();
+    const msgs = await api.list('messages', {}, { inCol: 'client_id', inVals: roster.map(r => r.id) });
+    const f = S.seg.cf || 'all';
+    const shown = roster.filter(r => f === 'all' || r.status === f);
+    return shell('', `<h2 style="font-size:30px;margin-bottom:14px">Clients</h2>
+      <div class="seg">${[['active', 'Active'], ['applicant', 'New'], ['paused', 'Paused'], ['all', 'All']].map(([k, l]) => `<button data-act="cf:${k}" ${f === k ? 'aria-current="true"' : ''}>${l} (${k === 'all' ? roster.length : roster.filter(r => r.status === k).length})</button>`).join('')}</div>
+      ${shown.length ? `<div class="list">${shown.map(r => { const u = msgs.filter(m => m.client_id === r.id && m.sender_id !== S.me.id && !m.read_at).length; return `<button class="item" data-act="client:${r.id}"><span class="tick">${esc((r.p.full_name || '?')[0])}</span><span class="grow"><b>${esc(r.p.full_name)}</b><small>${esc(r.goals ? r.goals.slice(0, 60) : r.p.email || '')}</small></span>${!hasAccess(r) ? '<span class="badge warn">no access</span>' : ''}${u ? `<span class="badge or">${u} new</span>` : ''}<span class="chev"></span></button>`; }).join('')}</div>` : `<div class="empty">${roster.length ? 'No clients in this group.' : 'No clients yet. Clients appear here as soon as they sign up in the app. Share the app link with them.'}</div>`}`);
+  },
+  async programmes() {
+    const [progs, roster] = await Promise.all([api.list('programmes', {}, { order: 'created_at', desc: true }), rosterData()]);
+    const name = id => roster.find(r => r.id === id)?.p.full_name;
+    const tpl = progs.filter(p => p.is_template), cl = progs.filter(p => !p.is_template);
+    const it = p => `<button class="item" data-act="builder:${p.id}"><span class="grow"><b>${esc(p.name)}</b><small>${p.is_template ? 'Template' : esc(name(p.client_id) || 'Client')} · ${p.weeks} weeks</small></span><span class="badge ${p.status === 'active' ? 'go' : ''}">${esc(p.status)}</span><span class="chev"></span></button>`;
+    return shell('', `<h2 style="font-size:30px;margin-bottom:14px">Programmes</h2>
+      <details class="card" ${progs.length ? '' : 'open'}><summary>+ New programme</summary><form class="f" data-form="newprog" style="margin-top:12px">
+        <label>Name<input name="name" required placeholder="e.g. Hybrid Base Block"></label>
+        <label>For<select name="client_id"><option value="">Reusable template</option>${roster.map(r => `<option value="${r.id}">${esc(r.p.full_name)}</option>`).join('')}</select></label>
+        <div class="g2"><label>Weeks<input name="weeks" type="number" min="1" max="52" value="4" required></label><label>Goal<input name="goal" placeholder="e.g. Strength + engine"></label></div>
+        <label>Notes for the client<textarea name="notes"></textarea></label>
+        <button class="btn" type="submit">Create and add workouts</button></form></details>
+      <div class="sec-t"><h2>Client programmes</h2></div>${cl.length ? `<div class="list">${cl.map(it).join('')}</div>` : '<div class="empty">None yet.</div>'}
+      <div class="sec-t"><h2>Templates</h2></div>${tpl.length ? `<div class="list">${tpl.map(it).join('')}</div>` : '<div class="empty">Save time: build a template once, copy it to any client.</div>'}`);
+  },
+  async library() {
+    const all = await exercises();
+    const q = (S.seg.q || '').toLowerCase(), cat = S.seg.cat || '';
+    const shown = all.filter(x => (!cat || x.category === cat) && (!q || x.name.toLowerCase().includes(q) || (x.muscle_groups || []).join(' ').toLowerCase().includes(q)));
+    return shell('', `<div class="sp" style="margin-bottom:14px"><h2 style="font-size:30px">Library</h2><button class="btn sm" data-act="exedit:new">+ Add</button></div>
+      <form class="f" data-form="libsearch" style="margin-bottom:10px"><input name="q" type="search" placeholder="Search ${all.length} exercises" value="${esc(S.seg.q || '')}" aria-label="Search exercises"></form>
+      <div class="seg"><button data-act="cat:" ${!cat ? 'aria-current="true"' : ''}>All</button>${CATS.map(([k, l]) => `<button data-act="cat:${k}" ${cat === k ? 'aria-current="true"' : ''}>${l}</button>`).join('')}</div>
+      <div class="list">${shown.map(x => `<button class="item" data-act="exedit:${x.id}"><span class="grow"><b>${esc(x.name)}</b><small>${esc(catName(x.category))} · ${esc((x.muscle_groups || []).join(', '))}${x.video_url ? ' · video' : ''}</small></span><span class="badge">${esc(x.difficulty)}</span><span class="chev"></span></button>`).join('') || '<div class="empty">No matches.</div>'}</div>`);
+  },
+  async more() {
+    const seg = S.seg.more || 'sessions';
+    const segs = `<div class="seg">${[['sessions', 'Sessions'], ['payments', 'Payments'], ['announce', 'Announcements'], ['enquiries', 'Enquiries'], ['account', 'Account']].map(([k, l]) => `<button data-act="more:${k}" ${seg === k ? 'aria-current="true"' : ''}>${l}</button>`).join('')}</div>`;
+    let body = '';
+    if (seg === 'sessions') {
+      const [slots, roster] = await Promise.all([api.list('session_slots', {}, { order: 'starts_at' }), rosterData()]);
+      const bks = await api.list('bookings', {}, { inCol: 'slot_id', inVals: slots.map(s => s.id) });
+      const who = id => roster.find(r => r.id === id);
+      const cutoff = Date.now() - 7 * 864e5;
+      const shown = slots.filter(s => new Date(s.starts_at) >= cutoff);
+      const d = new Date(Date.now() + 864e5);
+      body = `<details class="card" ${slots.length ? '' : 'open'}><summary>+ Add a session</summary><form class="f" data-form="slot" style="margin-top:12px">
+        <label>Session<input name="title" required value="1:1 Personal training"></label>
+        <div class="g2"><label>Date<input name="date" type="date" required min="${today()}" value="${ymd(d)}"></label><label>Start time<input name="time" type="time" required value="07:00"></label></div>
+        <div class="g3"><label>Minutes<input name="duration_min" type="number" min="10" max="480" step="5" value="60" required></label><label>Price (R)<input name="price" type="number" min="0" step="0.01" required inputmode="decimal"></label><label>Spots<input name="capacity" type="number" min="1" max="100" value="1" required></label></div>
+        <label>Location<input name="location" placeholder="e.g. Online (video call) or gym name"></label>
+        <label>Notes (optional)<input name="notes"></label>
+        <label class="chk"><input type="checkbox" name="repeat"><span>Repeat weekly for the next 4 weeks</span></label>
+        <button class="btn" type="submit">Add session</button></form></details>
+      ${shown.length ? shown.map(sl => { const w = slotWhen(sl); const list = bks.filter(b => b.slot_id === sl.id && b.status !== 'cancelled'); return `<div class="card"><div class="slot"><div class="when"><span>${esc(w.mon)}</span><b>${w.day}</b><span>${esc(w.time)}</span></div><div><div class="sp"><h3>${esc(sl.title)}</h3><span class="badge ${sl.is_open ? 'go' : ''}">${sl.is_open ? 'open' : 'closed'}</span></div><p class="muted">${esc(w.wd)} · ${sl.duration_min} min · ${money(sl.price_cents)} · ${list.length}/${sl.capacity} booked${sl.location ? ' · ' + esc(sl.location) : ''}</p>
+        <div class="row" style="gap:12px;margin-top:6px"><button class="btn link" data-act="slotopen:${sl.id}:${sl.is_open ? 0 : 1}">${sl.is_open ? 'Close bookings' : 'Open bookings'}</button><button class="btn link" style="color:var(--bad)" data-act="delslot:${sl.id}">Delete</button></div></div></div>
+        ${list.map(b => { const r = who(b.client_id); const locked = !hasAccess(r); return `<div class="bk"><span class="grow"><b>${esc(r?.p.full_name || 'Client')}</b><br><small class="muted">Ref ${esc(b.reference)}</small></span><span class="badge ${b.status === 'confirmed' ? 'go' : b.status === 'pending_payment' ? 'warn' : ''}">${b.status === 'pending_payment' ? 'awaiting EFT' : esc(b.status)}</span>${b.status === 'pending_payment' ? `<button class="btn sm" data-act="bpaid:${b.id}">Payment received</button><button class="btn link" style="color:var(--bad)" data-act="bcancel:${b.id}">Cancel</button>` : ''}${b.status === 'confirmed' && locked ? `<button class="btn sm" data-act="access:${b.client_id}:1">Switch on access</button>` : ''}${b.status === 'confirmed' && !locked && new Date(sl.starts_at) < Date.now() ? `<button class="btn link" data-act="bdone:${b.id}">Mark completed</button>` : ''}</div>`; }).join('')}</div>`; }).join('') : '<div class="empty">Add sessions here. Clients book them in the app and pay by EFT using their booking reference.</div>'}`;
+    } else if (seg === 'announce') {
+      const ann = await api.list('announcements', {}, { order: 'created_at', desc: true });
+      body = `<div class="card"><h3>Send an announcement</h3><form class="f" data-form="announce" style="margin-top:10px"><label>Title<input name="title" required></label><label>Message<textarea name="body" required></textarea></label><button class="btn" type="submit">Post to all clients</button></form></div>
+      ${ann.map(a => `<div class="card"><div class="sp"><h3>${esc(a.title)}</h3><button class="btn link" data-act="delann:${a.id}">Delete</button></div><p class="lab">${esc(fmtDate(a.created_at))}</p><p class="muted" style="margin-top:6px;white-space:pre-wrap">${esc(a.body)}</p></div>`).join('')}`;
+    } else if (seg === 'enquiries') {
+      const enq = await api.list('enquiries', {}, { order: 'created_at', desc: true });
+      body = enq.length ? enq.map(q => `<div class="card"><div class="sp"><h3>${esc(q.full_name)}</h3><span class="badge ${q.status === 'new' ? 'or' : ''}">${esc(q.status)}</span></div><p class="muted">${esc(q.email)}${q.phone ? ' · ' + esc(q.phone) : ''}</p>${q.goal ? `<p style="margin-top:6px">${esc(q.goal)}${q.package_interest ? ' · ' + esc(q.package_interest) : ''}</p>` : ''}${q.message ? `<p class="muted" style="margin-top:6px;white-space:pre-wrap">${esc(q.message)}</p>` : ''}<div class="g3" style="margin-top:10px">${['contacted', 'converted', 'declined'].map(s => `<button class="btn ghost sm" style="width:100%" data-act="enq:${q.id}:${s}">${s}</button>`).join('')}</div></div>`).join('') : '<div class="empty">Applications from the website form appear here.</div>';
+    } else if (seg === 'payments') {
+      const [pays, roster] = await Promise.all([api.list('payments', {}, { order: 'created_at', desc: true }), rosterData()]);
+      const name = id => roster.find(r => r.id === id)?.p.full_name || 'Client';
+      const month = today().slice(0, 7);
+      const paid = pays.filter(p => p.status === 'paid' && (p.paid_at || '').slice(0, 7) === month).reduce((s, p) => s + p.amount_cents, 0);
+      body = `<div class="stats two"><div class="stat"><b>R${(paid / 100).toLocaleString('en-ZA')}</b><span>Received this month</span></div><div class="stat"><b>${pays.filter(p => p.status === 'pending').length}</b><span>Pending</span></div></div>
+      <div class="card"><h3>Record a payment</h3>${roster.length ? `<form class="f" data-form="payment" style="margin-top:10px"><label>Client<select name="client_id" required>${roster.map(r => `<option value="${r.id}">${esc(r.p.full_name)}</option>`).join('')}</select></label><div class="g2"><label>Amount (R)<input name="amount" type="number" min="0" step="0.01" required inputmode="decimal"></label><label>Method<select name="method"><option value="eft">EFT</option><option value="cash">Cash</option></select></label></div><div class="g2"><label>Status<select name="status"><option value="paid">Paid</option><option value="pending">Pending</option></select></label><label>Reference<input name="reference"></label></div><label class="chk"><input type="checkbox" name="grant" checked><span>Switch on this client's app access</span></label><button class="btn" type="submit">Save payment</button></form>` : '<p class="muted" style="margin-top:6px">Add clients first.</p>'}</div>
+      ${pays.map(p => `<div class="item" style="cursor:default"><span class="grow"><b>${esc(name(p.client_id))} · R${(p.amount_cents / 100).toLocaleString('en-ZA')}</b><small>${esc((p.method || '').toUpperCase())}${p.reference ? ' · ' + esc(p.reference) : ''} · ${esc(fmtDate(p.paid_at || p.created_at))}</small></span>${p.status === 'pending' ? `<button class="btn sm" data-act="paid:${p.id}">Mark paid</button>` : '<span class="badge go">paid</span>'}</div>`).join('')}`;
+    } else {
+      const info = await payInfo();
+      body = `<div class="card"><h3>${esc(S.profile.full_name)}</h3><p class="muted">${esc(S.profile.email || '')} · ${esc(S.profile.role)}</p></div>
+      <div class="card"><h3>EFT banking details</h3><p class="muted" style="margin-top:4px">Shown to clients with their booking reference.</p><form class="f" data-form="payset" style="margin-top:10px"><textarea name="value" required placeholder="Bank:&#10;Account name:&#10;Account number:&#10;Branch code:&#10;Account type:">${esc(info)}</textarea><button class="btn" type="submit">Save banking details</button></form></div>
+      <div class="card"><h3>App mode</h3><p class="muted" style="margin-top:6px">${LIVE ? 'Live: connected to the FORGED database.' : 'On this device: data is saved in this browser only. Add the Supabase URL and key in the app\'s CONFIG to go live and sync across devices.'}</p>${LIVE ? '' : '<button class="btn ghost sm" style="margin-top:10px" data-act="resetdemo">Erase all on-device data</button>'}</div>
+      <button class="btn ghost" data-act="signout">Sign out</button>`;
+    }
+    return shell('', `<h2 style="font-size:30px;margin-bottom:14px">More</h2>${segs}${body}`);
+  }
+};
+
+// =====================================================================
+// DETAIL VIEWS
+// =====================================================================
+const VIEWS = {
+  async book() {
+    const me = S.me.id;
+    const [slots, mine, info] = await Promise.all([api.list('session_slots', { is_open: true }, { order: 'starts_at' }), api.list('bookings', { client_id: me }, { order: 'created_at', desc: true }), payInfo()]);
+    const now = Date.now() - 15 * 6e4;
+    const allSlots = await api.list('session_slots', {}, { inCol: 'id', inVals: mine.map(b => b.slot_id) });
+    const upcoming = slots.filter(sl => new Date(sl.starts_at) >= now);
+    const active = mine.filter(b => b.status !== 'cancelled');
+    const mineHtml = active.map(b => { const sl = allSlots.find(x => x.id === b.slot_id); const w = sl ? slotWhen(sl) : null; return `<div class="card"><div class="sp"><h3>${esc(sl?.title || 'Session')}</h3><span class="badge ${b.status === 'confirmed' ? 'go' : b.status === 'pending_payment' ? 'warn' : ''}">${b.status === 'pending_payment' ? 'Awaiting payment' : esc(b.status)}</span></div>${w ? `<p class="muted">${esc(w.wd)} ${esc(fmtDate(sl.starts_at))} · ${esc(w.time)} · ${sl.duration_min} min${sl.location ? ' · ' + esc(sl.location) : ''}</p>` : ''}${b.status === 'pending_payment' ? payBox(b, sl, info) + `<button class="btn link" style="color:var(--bad)" data-act="cancelbk:${b.id}">Cancel booking</button>` : ''}</div>`; }).join('');
+    const booked = new Set(active.map(b => b.slot_id));
+    const slotHtml = upcoming.map(sl => { const w = slotWhen(sl); const left = sl.capacity - (sl.booked_count || 0); const mineHere = booked.has(sl.id); return `<div class="card slot"><div class="when"><span>${esc(w.mon)}</span><b>${w.day}</b><span>${esc(w.time)}</span></div><div><h3>${esc(sl.title)}</h3><p class="muted">${esc(w.wd)} · ${sl.duration_min} min${sl.location ? ' · ' + esc(sl.location) : ''}</p><p style="margin-top:4px"><b>${money(sl.price_cents)}</b> <span class="muted">· ${left > 0 ? left + (left === 1 ? ' spot left' : ' spots left') : 'Full'}</span></p>${sl.notes ? `<p class="muted" style="margin-top:4px;white-space:pre-wrap">${esc(sl.notes)}</p>` : ''}<button class="btn sm" style="margin-top:10px" data-act="bookslot:${sl.id}" ${left <= 0 || mineHere ? 'disabled' : ''}>${mineHere ? 'Booked' : left <= 0 ? 'Full' : 'Book this session'}</button></div></div>`; }).join('');
+    return shell('Book a session', `${active.length ? `<div class="sec-t" style="margin-top:4px"><h2>Your bookings</h2></div>${mineHtml}` : ''}
+      <div class="sec-t"><h2>Available sessions</h2></div>${slotHtml || '<div class="empty">No sessions open right now. Message your coach to arrange a time.</div>'}
+      <p class="muted" style="font-size:13px;margin-top:8px">All payments are by EFT. Use your booking reference so your coach can match your payment.</p>`, { back: true });
+  },
+  async workout({ id }) {
+    const w = await api.one('workouts', { id });
+    if (!w) throw new Error('Workout not found');
+    const items = (await api.list('workout_exercises', { workout_id: id })).sort((a, b) => a.position - b.position);
+    const all = await exercises();
+    const { logs, sets } = isCoach() ? { logs: [], sets: [] } : await clientSets(S.me.id);
+    const lastLoad = exid => { for (const l of logs) { const s = sets.filter(x => x.workout_log_id === l.id && x.exercise_id === exid && x.load_kg).sort((a, b) => b.set_number - a.set_number)[0]; if (s) return s.load_kg; } return ''; };
+    const d = S.draft[id] || (S.draft[id] = {});
+    const blocks = items.map((it, i) => {
+      const subId = d['sub' + i]; const exId = subId || it.exercise_id; const ex = all.find(x => x.id === exId) || {};
+      const sub = it.substitute_id ? all.find(x => x.id === it.substitute_id) : null;
+      const n = Math.max(1, it.sets || 3); const reps = parseInt(it.reps) || ''; const prev = lastLoad(exId); const loadNum = parseFloat(it.load) || prev;
+      return `<div class="ex"><div class="sp"><h3>${esc(ex.name)}</h3><span class="muted">${i + 1}/${items.length}</span></div>
+        <div class="pres">${it.sets ? `<span class="badge">${it.sets} sets</span>` : ''}${it.reps ? `<span class="badge">${esc(it.reps)} reps</span>` : ''}${it.load ? `<span class="badge or">${esc(it.load)}</span>` : ''}${it.rest_seconds ? `<span class="badge">rest ${Math.floor(it.rest_seconds / 60)}:${pad(it.rest_seconds % 60)}</span>` : ''}${it.tempo ? `<span class="badge">tempo ${esc(it.tempo)}</span>` : ''}${prev ? `<span class="badge">last ${prev} kg</span>` : ''}</div>
+        ${it.progression_note ? `<p class="muted">${esc(it.progression_note)}</p>` : ''}
+        <details style="margin-top:6px"><summary class="muted" style="cursor:pointer">How to do it</summary><p class="muted" style="margin-top:6px">${esc(ex.instructions || 'Ask your coach for cues.')}</p>${ex.video_url ? `<a href="${esc(ex.video_url)}" target="_blank" rel="noopener">Watch demo video</a>` : ''}</details>
+        ${sub ? `<button class="btn link" data-act="swap:${id}:${i}:${subId ? '' : sub.id}">${subId ? 'Back to ' + esc(all.find(x => x.id === it.exercise_id)?.name) : 'Swap to ' + esc(sub.name)}</button>` : ''}
+        ${isCoach() ? '' : `<div class="sethead"><span>Set</span><span>Reps</span><span>kg</span><span></span></div>
+        ${Array.from({ length: n }, (_, s) => { const k = `${i}-${s}`; const v = d[k] || {}; return `<div class="setrow"><span class="n">${s + 1}</span><input inputmode="numeric" type="number" min="0" aria-label="Set ${s + 1} reps" data-set="${id}:${k}:reps" value="${esc(v.reps ?? reps)}"><input inputmode="decimal" type="number" min="0" step="0.5" aria-label="Set ${s + 1} kg" data-set="${id}:${k}:kg" value="${esc(v.kg ?? loadNum)}"><button class="done ${v.done ? 'on' : ''}" data-act="setdone:${id}:${k}:${it.rest_seconds || 0}" aria-label="Set ${s + 1} done" aria-pressed="${!!v.done}">✓</button></div>`; }).join('')}`}
+      </div>`;
+    });
+    const doneCount = Object.values(d).filter(v => v && v.done).length;
+    return shell(w.title, `<p class="lab">Week ${w.week} · Day ${w.day}</p>${w.notes ? `<p class="muted" style="margin:6px 0 12px;white-space:pre-wrap">${esc(w.notes)}</p>` : '<div style="height:10px"></div>'}
+      ${blocks.join('') || '<div class="empty">No exercises in this workout yet.</div>'}
+      ${isCoach() || !items.length ? '' : `<div class="card"><h3>Finish workout</h3><form class="f" data-form="finish" data-id="${id}" style="margin-top:10px"><label>How hard was it overall? (1 easy – 10 max)<input type="range" name="session_rpe" min="1" max="10" value="7"><span class="rng"><span>1</span><span>5</span><span>10</span></span></label><label>Notes for your coach<textarea name="notes" placeholder="How did it feel? Anything hurt?"></textarea></label><button class="btn" type="submit">Complete workout${doneCount ? ` (${doneCount} sets)` : ''}</button></form></div>`}`, { back: true });
+  },
+  async logview({ id }) {
+    const l = await api.one('workout_logs', { id }); if (!l) throw new Error('Not found');
+    const sets = (await api.list('set_logs', { workout_log_id: id })).sort((a, b) => a.set_number - b.set_number);
+    await exercises();
+    const by = {}; sets.forEach(s => (by[s.exercise_id] ||= []).push(s));
+    return shell(l.title || 'Workout', `<p class="lab">${esc(fmtTime(l.completed_at))}${l.session_rpe ? ' · session RPE ' + l.session_rpe : ''}</p>
+      ${Object.entries(by).map(([ex, ss]) => `<div class="card"><h3>${esc(exName(ex))}</h3>${ss.map(s => `<div class="pr"><span>Set ${s.set_number}</span><span>${s.reps ?? '–'} reps${s.load_kg ? ' × ' + s.load_kg + ' kg' : ''}</span></div>`).join('')}</div>`).join('') || '<div class="empty">No sets recorded.</div>'}
+      ${l.notes ? `<div class="card"><h3>Notes</h3><p class="muted" style="white-space:pre-wrap;margin-top:6px">${esc(l.notes)}</p></div>` : ''}`, { back: true });
+  },
+  async checkin() {
+    const me = S.me.id; const ex = await api.one('check_ins', { client_id: me, week_of: monday() }) || {};
+    const rng = (name, label) => `<label>${label}: <output id="o-${name}">${ex[name] ?? 7}</output>/10<input type="range" name="${name}" min="1" max="10" value="${ex[name] ?? 7}" data-out="o-${name}"></label>`;
+    return shell('Weekly check-in', `<p class="muted" style="margin-bottom:14px">Week of ${esc(fmtDate(monday()))}. Honest answers help your coach help you.</p>
+      <form class="f" data-form="checkin"><label>Current weight (kg)<input name="weight_kg" type="number" step="0.1" inputmode="decimal" value="${esc(ex.weight_kg)}"></label>
+      ${rng('energy', 'Energy')}${rng('training_consistency', 'Training consistency')}${rng('nutrition_consistency', 'Nutrition consistency')}
+      <label>Biggest challenge this week<textarea name="challenges">${esc(ex.challenges)}</textarea></label>
+      <label>Questions for your coach<textarea name="questions">${esc(ex.questions)}</textarea></label>
+      <label>Wins and feedback<textarea name="feedback">${esc(ex.feedback)}</textarea></label>
+      <button class="btn" type="submit">${ex.id ? 'Update check-in' : 'Submit check-in'}</button></form>`, { back: true });
+  },
+  async messages({ cid }) {
+    const ms = await api.list('messages', { client_id: cid }, { order: 'created_at' });
+    const unread = ms.filter(m => m.sender_id !== S.me.id && !m.read_at);
+    for (const m of unread) await api.update('messages', m.id, { read_at: new Date().toISOString() });
+    let title = 'Your coach';
+    if (isCoach()) title = (await api.one('profiles', { id: cid }))?.full_name || 'Client';
+    return shell(title, `<div class="chat" id="chat">${ms.map(m => `<div class="msg ${m.sender_id === S.me.id ? 'me' : 'them'}">${esc(m.body)}<small>${esc(fmtTime(m.created_at))}</small></div>`).join('') || '<div class="empty">Start the conversation.</div>'}</div>
+      <form class="f" data-form="send" data-cid="${cid}"><textarea name="body" required maxlength="4000" placeholder="Write a message" style="min-height:70px"></textarea><button class="btn" type="submit">Send</button></form>`, { back: true });
+  },
+  async client({ id, sub }) {
+    const [c, p] = await Promise.all([api.one('clients', { id }), api.one('profiles', { id })]);
+    if (!c) throw new Error('Client not found');
+    const seg = sub || S.seg.client || 'overview';
+    const tabs = `<div class="seg">${[['overview', 'Overview'], ['training', 'Training'], ['nutrition', 'Nutrition'], ['checkins', 'Check-ins']].map(([k, l]) => `<button data-act="cseg:${id}:${k}" ${seg === k ? 'aria-current="true"' : ''}>${l}</button>`).join('')}</div>`;
+    let body = '';
+    if (seg === 'overview') {
+      const [metrics, { logs }] = await Promise.all([api.list('body_metrics', { client_id: id }, { order: 'measured_on' }), clientSets(id)]);
+      const f = (l, v) => v ? `<div class="pr"><span class="muted">${l}</span><span style="text-align:right;max-width:65%;white-space:pre-wrap">${esc(v)}</span></div>` : '';
+      body = `<div class="row" style="gap:8px;margin-bottom:12px"><button class="btn sm" data-act="messages:${id}">Message</button><select data-status="${id}" aria-label="Client status" style="background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:38px">${['applicant', 'active', 'paused', 'archived'].map(s => `<option ${c.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+        <div class="card ${hasAccess(c) ? '' : 'hot'}"><div class="sw"><div><h3>App access: ${hasAccess(c) ? '<span style="color:var(--or)">On</span>' : 'Off'}</h3><p class="muted">${hasAccess(c) ? 'Programme, nutrition and progress are visible to the client.' : c.access_active && c.access_until ? 'Access ended on ' + esc(fmtDate(c.access_until)) + '.' : 'Switch on once their EFT payment has reflected.'}</p></div><button class="btn sm ${hasAccess(c) ? 'ghost' : ''}" data-act="access:${id}:${hasAccess(c) ? 0 : 1}">${hasAccess(c) ? 'Switch off' : 'Switch on'}</button></div>
+          <label class="f" style="display:grid;gap:5px;margin-top:10px;font-size:13px;font-weight:600;color:var(--steel)">Access until (optional)<input type="date" data-until="${id}" value="${esc(c.access_until)}" style="background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px"></label></div>
+        <div class="stats"><div class="stat"><b>${weekCounts(logs, 1)[0].n}</b><span>Sessions this week</span></div><div class="stat"><b>${logs.length}</b><span>Total workouts</span></div><div class="stat"><b>${metrics.filter(m => m.weight_kg).at(-1)?.weight_kg ?? '–'}</b><span>Latest kg</span></div></div>
+        <div class="card"><h3>Profile</h3>${f('Email', p?.email)}${f('Phone', p?.phone)}${f('Date of birth', c.date_of_birth)}${f('Height', c.height_cm && c.height_cm + ' cm')}${f('Start weight', c.start_weight_kg && c.start_weight_kg + ' kg')}${f('Experience', c.experience)}${f('Goals', c.goals)}${f('Availability', c.availability)}${f('Equipment', (c.equipment || []).join(', '))}${c.limitations ? `<div style="margin-top:10px;padding:10px 12px;border-left:2px solid var(--warn);background:var(--s2);border-radius:0 8px 8px 0"><p class="lab">Limitations${c.health_consent_at ? '' : ' (no health consent recorded)'}</p><p style="white-space:pre-wrap">${esc(c.limitations)}</p></div>` : ''}${!c.goals && !c.experience ? '<p class="muted" style="margin-top:6px">The client has not completed their profile yet.</p>' : ''}</div>
+        <div class="card"><h3>Body weight</h3>${lineChart(metrics.filter(m => m.weight_kg).slice(-16).map(m => ({ x: m.measured_on, y: m.weight_kg })), 'kg')}</div>
+        <div class="card"><h3>Sessions per week</h3>${weekBars(weekCounts(logs))}</div>`;
+    } else if (seg === 'training') {
+      const [progs, tpls, { logs, sets }] = await Promise.all([api.list('programmes', { client_id: id }, { order: 'created_at', desc: true }), api.list('programmes', { is_template: true }), clientSets(id)]);
+      await exercises();
+      const prs = Object.entries(prsFrom(logs, sets)).sort((a, b) => b[1].v - a[1].v).slice(0, 6);
+      body = `<div class="card"><h3>Programmes</h3>${progs.length ? `<div class="list" style="margin-top:10px">${progs.map(pr => `<button class="item" data-act="builder:${pr.id}"><span class="grow"><b>${esc(pr.name)}</b><small>${pr.weeks} weeks</small></span><span class="badge ${pr.status === 'active' ? 'go' : ''}">${esc(pr.status)}</span><span class="chev"></span></button>`).join('')}</div>` : '<p class="muted" style="margin-top:6px">No programme yet.</p>'}
+        ${tpls.length ? `<form class="f" data-form="copytpl" data-cid="${id}" style="margin-top:12px"><label>Copy a template to this client<select name="tpl">${tpls.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label><button class="btn ghost" type="submit">Copy and activate</button></form>` : ''}
+        <button class="btn" style="margin-top:12px" data-act="newprogfor:${id}">Build a new programme</button></div>
+        <div class="card"><h3>Personal records</h3>${prs.length ? prs.map(([ex, v]) => `<div class="pr"><span>${esc(exName(ex))}<br><small class="muted">${v.kg} kg × ${v.reps}</small></span><b>${v.v} kg</b></div>`).join('') : '<p class="muted" style="margin-top:6px">No weighted sets logged yet.</p>'}</div>
+        <div class="sec-t"><h2>Recent workouts</h2></div>${logs.slice(0, 10).map(l => `<button class="item" data-act="logview:${l.id}" style="margin-bottom:8px"><span class="grow"><b>${esc(l.title || 'Workout')}</b><small>${esc(fmtTime(l.completed_at))}${l.session_rpe ? ' · RPE ' + l.session_rpe : ''}${l.notes ? ' · has notes' : ''}</small></span><span class="chev"></span></button>`).join('') || '<div class="empty">No workouts logged yet.</div>'}`;
+    } else if (seg === 'nutrition') {
+      const [plan, nlogs] = await Promise.all([api.list('nutrition_plans', { client_id: id, is_active: true }, { order: 'created_at', desc: true }).then(r => r[0] || {}), api.list('nutrition_logs', { client_id: id }, { order: 'log_date', desc: true, limit: 7 })]);
+      body = `<div class="card"><h3>Targets</h3><form class="f" data-form="nplan" data-cid="${id}" style="margin-top:10px"><div class="g2"><label>Calories (kcal)<input name="calories" type="number" min="0" value="${esc(plan.calories)}"></label><label>Water (ml)<input name="water_ml" type="number" min="0" value="${esc(plan.water_ml)}"></label></div><div class="g3"><label>Protein g<input name="protein_g" type="number" min="0" value="${esc(plan.protein_g)}"></label><label>Carbs g<input name="carbs_g" type="number" min="0" value="${esc(plan.carbs_g)}"></label><label>Fat g<input name="fat_g" type="number" min="0" value="${esc(plan.fat_g)}"></label></div><label>Guidance<textarea name="guidance">${esc(plan.guidance)}</textarea></label><label>Meal plan<textarea name="meal_plan_text" placeholder="Breakfast, lunch, dinner, snacks">${esc(plan.meal_plan_text)}</textarea></label><button class="btn" type="submit">Save and send to client</button></form></div>
+        <div class="card"><h3>Last 7 days logged</h3>${nlogs.length ? nlogs.map(n => `<div class="pr"><span>${esc(fmtDate(n.log_date))}</span><span class="muted">${n.calories || 0} kcal · P${n.protein_g || 0} C${n.carbs_g || 0} F${n.fat_g || 0} · ${n.water_ml || 0} ml</span></div>`).join('') : '<p class="muted" style="margin-top:6px">Nothing logged yet.</p>'}</div>`;
+    } else {
+      const cis = await api.list('check_ins', { client_id: id }, { order: 'week_of', desc: true });
+      body = cis.length ? cis.map(ci => `<div class="card"><div class="sp"><h3>Week of ${esc(fmtDate(ci.week_of))}</h3>${ci.reviewed_at ? '<span class="badge go">Reviewed</span>' : '<span class="badge or">New</span>'}</div>
+        <p class="muted" style="margin-top:4px">${ci.weight_kg ? ci.weight_kg + ' kg · ' : ''}Energy ${ci.energy ?? '–'} · Training ${ci.training_consistency ?? '–'} · Nutrition ${ci.nutrition_consistency ?? '–'}</p>
+        ${[['Challenges', ci.challenges], ['Questions', ci.questions], ['Feedback', ci.feedback]].filter(x => x[1]).map(([l, v]) => `<p class="lab" style="margin-top:8px">${l}</p><p style="white-space:pre-wrap">${esc(v)}</p>`).join('')}
+        <form class="f" data-form="reply" data-id="${ci.id}" style="margin-top:10px"><textarea name="coach_response" placeholder="Your reply" required>${esc(ci.coach_response)}</textarea><button class="btn" type="submit">${ci.reviewed_at ? 'Update reply' : 'Send reply'}</button></form></div>`).join('') : '<div class="empty">No check-ins yet.</div>';
+    }
+    return shell(p?.full_name || 'Client', tabs + body, { back: true });
+  },
+  async builder({ id }) {
+    const pr = await api.one('programmes', { id }); if (!pr) throw new Error('Programme not found');
+    const [ws, all, roster] = await Promise.all([programmeTree(id), exercises(), rosterData()]);
+    const opts = all.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+    const who = pr.is_template ? 'Template' : (roster.find(r => r.id === pr.client_id)?.p.full_name || 'Client');
+    const wk = S.seg.bweek && S.seg.bweek <= pr.weeks ? S.seg.bweek : 1;
+    const cur = ws.filter(w => w.week === wk);
+    return shell(pr.name, `<p class="lab">${esc(who)} · ${pr.weeks} weeks · <span class="badge ${pr.status === 'active' ? 'go' : ''}">${esc(pr.status)}</span></p>
+      <div class="row" style="gap:8px;margin:12px 0">${pr.is_template ? '' : pr.status === 'active' ? `<button class="btn ghost sm" data-act="pstatus:${id}:draft">Unpublish</button>` : `<button class="btn sm" data-act="pstatus:${id}:active">Publish to client</button>`}${pr.is_template && roster.length ? '' : ''}<button class="btn ghost sm" data-act="dupweek:${id}:${wk}" ${wk >= pr.weeks || !cur.length ? 'disabled' : ''}>Copy week ${wk} to week ${wk + 1}</button></div>
+      <div class="seg">${Array.from({ length: pr.weeks }, (_, i) => `<button data-act="bweek:${i + 1}" ${wk === i + 1 ? 'aria-current="true"' : ''}>W${i + 1} (${ws.filter(w => w.week === i + 1).length})</button>`).join('')}</div>
+      ${cur.map(w => `<div class="card"><div class="sp"><h3>Day ${w.day} · ${esc(w.title)}</h3><button class="btn link" data-act="delworkout:${w.id}">Remove</button></div>
+        ${w.items.map((it, i) => `<div class="pr"><span>${i + 1}. ${esc(exName(it.exercise_id))}<br><small class="muted">${[it.sets && it.sets + ' sets', it.reps && it.reps + ' reps', it.load, it.rest_seconds && 'rest ' + it.rest_seconds + 's', it.substitute_id && 'swap: ' + exName(it.substitute_id)].filter(Boolean).map(esc).join(' · ')}</small></span><button class="btn link" data-act="delitem:${it.id}">✕</button></div>`).join('') || '<p class="muted">No exercises yet.</p>'}
+        <details style="margin-top:10px" ${S.openAdd === w.id ? 'open' : ''}><summary class="btn ghost sm" style="display:inline-flex">+ Add exercise</summary><form class="f" data-form="additem" data-wid="${w.id}" data-pos="${w.items.length + 1}" style="margin-top:10px"><label>Exercise<select name="exercise_id" required>${opts}</select></label><div class="g3"><label>Sets<input name="sets" type="number" min="1" value="3"></label><label>Reps<input name="reps" value="8-10"></label><label>Rest (s)<input name="rest_seconds" type="number" min="0" step="5" value="90"></label></div><div class="g2"><label>Load / effort<input name="load" placeholder="e.g. 60 kg or RPE 8"></label><label>Tempo<input name="tempo" placeholder="e.g. 3-1-1"></label></div><label>Progression note<input name="progression_note" placeholder="e.g. Add 2.5 kg when all sets hit 10"></label><label>Substitute (optional)<select name="substitute_id"><option value="">None</option>${opts}</select></label><button class="btn" type="submit">Add exercise</button></form></details></div>`).join('') || `<div class="empty">No workouts in week ${wk} yet.</div>`}
+      <div class="card"><h3>Add a workout to week ${wk}</h3><form class="f" data-form="addworkout" data-pid="${id}" data-week="${wk}" style="margin-top:10px"><div class="g2"><label>Day<select name="day">${[1, 2, 3, 4, 5, 6, 7].filter(d => !cur.some(w => w.day === d)).map(d => `<option value="${d}">Day ${d}</option>`).join('')}</select></label><label>Title<input name="title" required placeholder="e.g. Lower strength"></label></div><label>Notes (optional)<input name="notes" placeholder="Warm-up, focus for the day"></label><button class="btn" type="submit" ${cur.length >= 7 ? 'disabled' : ''}>Add workout</button></form></div>
+      ${pr.is_template && roster.length ? `<div class="card"><h3>Copy to a client</h3><form class="f" data-form="copytpl2" data-tpl="${id}" style="margin-top:10px"><select name="cid" aria-label="Client" style="background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:11px;min-height:46px">${roster.map(r => `<option value="${r.id}">${esc(r.p.full_name)}</option>`).join('')}</select><button class="btn ghost" type="submit">Copy and publish</button></form></div>` : ''}
+      <button class="btn link" style="color:var(--bad)" data-act="delprog:${id}">Delete programme</button>`, { back: true });
+  },
+  async exedit({ id }) {
+    const all = await exercises(); const x = id === 'new' ? {} : all.find(e => e.id === id) || {};
+    return shell(x.id ? 'Edit exercise' : 'New exercise', `<form class="f" data-form="exsave" data-id="${x.id || ''}">
+      <label>Name<input name="name" required value="${esc(x.name)}"></label>
+      <div class="g2"><label>Category<select name="category">${CATS.map(([k, l]) => `<option value="${k}" ${x.category === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Difficulty<select name="difficulty">${['beginner', 'intermediate', 'advanced'].map(d => `<option ${x.difficulty === d ? 'selected' : ''}>${d}</option>`).join('')}</select></label></div>
+      <label>Muscle groups (comma separated)<input name="muscle_groups" value="${esc((x.muscle_groups || []).join(', '))}"></label>
+      <label>Equipment (comma separated)<input name="equipment" value="${esc((x.equipment || []).join(', '))}"></label>
+      <div class="g2"><label>Default sets<input name="default_sets" type="number" min="1" value="${esc(x.default_sets)}"></label><label>Default reps<input name="default_reps" value="${esc(x.default_reps)}"></label></div>
+      <label>Instructions<textarea name="instructions">${esc(x.instructions)}</textarea></label>
+      <label>Demo video link (YouTube or Vimeo)<input name="video_url" type="url" placeholder="https://" value="${esc(x.video_url)}"></label>
+      <button class="btn" type="submit">Save exercise</button></form>`, { back: true });
+  }
+};
+
+// =====================================================================
+// ACTIONS (clicks)
+// =====================================================================
+const A = {
+  tab(k) { S.tab = k; S.view = null; S.stack = []; render(); },
+  back() { S.view = S.stack.pop() || null; render(); },
+  authmode(m) { S.authMode = m; render(); },
+  workout(id) { go('workout', { id }); },
+  logview(id) { go('logview', { id }); },
+  checkin() { go('checkin'); },
+  messages(cid) { go('messages', { cid }); },
+  client(id, sub) { if (sub) S.seg.client = sub; go('client', { id }); },
+  builder(id) { go('builder', { id }); },
+  exedit(id) { go('exedit', { id }); },
+  trainweek(w) { S.seg.trainWeek = +w; S.keepScroll = true; render(); },
+  pseg(k) { S.seg.prog = k; S.keepScroll = true; render(); },
+  cf(k) { S.seg.cf = k; S.keepScroll = true; render(); },
+  cat(k) { S.seg.cat = k; S.keepScroll = true; render(); },
+  more(k) { S.seg.more = k; if (S.tab !== 'more' || S.view) { S.tab = 'more'; S.view = null; S.stack = []; } render(); },
+  bweek(w) { S.seg.bweek = +w; S.keepScroll = true; render(); },
+  cseg(id, k) { S.seg.client = k; S.view = { name: 'client', id }; S.keepScroll = true; render(); },
+  async signout() { $('#toast').classList.remove('on'); stopTimer(); await api.signOut(); Object.assign(S, { me: null, profile: null, tab: 'home', view: null, stack: [], seg: {}, draft: {}, badges: {} }); render(); },
+  async resetdemo() { if (!S.confirmReset) { S.confirmReset = true; toast('Tap again to erase everything on this device'); setTimeout(() => S.confirmReset = false, 4000); return; } await api.reset(); location.reload(); },
+  async water(ml) { await logNutrition({ water_ml: +ml }); S.keepScroll = true; render(); },
+  swap(wid, i, subId) { const d = S.draft[wid] ||= {}; d['sub' + i] = subId || undefined; S.keepScroll = true; render(); },
+  setdone(wid, k, rest) {
+    const d = S.draft[wid] ||= {}; const v = d[k] ||= {}; v.done = !v.done;
+    const btn = document.querySelector(`[data-act="setdone:${wid}:${k}:${rest}"]`); btn?.classList.toggle('on', v.done); btn?.setAttribute('aria-pressed', v.done);
+    if (v.done && +rest > 0) startTimer(+rest);
+  },
+  stoptimer() { stopTimer(); },
+  async mydata() {
+    const me = S.me.id; const out = { profile: S.profile };
+    for (const t of ['clients', 'body_metrics', 'nutrition_logs', 'check_ins', 'workout_logs', 'messages']) out[t] = await api.list(t, t === 'clients' ? { id: me } : { client_id: me });
+    $('#mydata').innerHTML = `<pre class="data">${esc(JSON.stringify(out, null, 1))}</pre><button class="btn ghost sm" data-act="copydata">Copy</button>`;
+  },
+  async copydata() { try { await navigator.clipboard.writeText($('.data').textContent); toast('Copied'); } catch { toast('Select the text and copy it manually'); } },
+  async enq(id, status) { await api.update('enquiries', id, { status }); toast('Marked ' + status); S.keepScroll = true; render(); },
+  async paid(id) { await api.update('payments', id, { status: 'paid', paid_at: new Date().toISOString() }); toast('Payment marked paid'); S.keepScroll = true; render(); },
+  async delann(id) { await api.remove('announcements', id); toast('Announcement deleted'); S.keepScroll = true; render(); },
+  async pstatus(id, status) {
+    if (status === 'active') { const pr = await api.one('programmes', { id }); for (const o of await api.list('programmes', { client_id: pr.client_id, status: 'active' })) if (o.id !== id) await api.update('programmes', o.id, { status: 'completed' }); }
+    await api.update('programmes', id, { status }); toast(status === 'active' ? 'Published. Your client can see it now.' : 'Unpublished'); S.keepScroll = true; render();
+  },
+  async delworkout(id) { for (const it of await api.list('workout_exercises', { workout_id: id })) await api.remove('workout_exercises', it.id); await api.remove('workouts', id); toast('Workout removed'); S.keepScroll = true; render(); },
+  async delitem(id) { await api.remove('workout_exercises', id); S.keepScroll = true; render(); },
+  async delprog(id) {
+    if (S.confirmDel !== id) { S.confirmDel = id; toast('Tap delete again to confirm'); setTimeout(() => S.confirmDel = null, 4000); return; }
+    for (const w of await api.list('workouts', { programme_id: id })) await A.delworkout(w.id);
+    await api.remove('programmes', id); toast('Programme deleted'); A.back();
+  },
+  async dupweek(pid, wk) {
+    wk = +wk; const tree = await programmeTree(pid);
+    const existing = new Set(tree.filter(w => w.week === wk + 1).map(w => w.day));
+    for (const w of tree.filter(w => w.week === wk && !existing.has(w.day))) {
+      const nw = await api.insert('workouts', { programme_id: pid, week: wk + 1, day: w.day, title: w.title, notes: w.notes || null });
+      for (const it of w.items) { const { id, workout_id, created_at, ...rest } = it; await api.insert('workout_exercises', { ...rest, workout_id: nw.id }); }
+    }
+    S.seg.bweek = wk + 1; toast(`Week ${wk} copied to week ${wk + 1}`); render();
+  },
+  book() { go('book'); },
+  async bookslot(slotId) {
+    const ref = 'FGD-' + rand(5);
+    await api.insert('bookings', { slot_id: slotId, client_id: S.me.id, status: 'pending_payment', reference: ref });
+    toast('Booked. Pay by EFT using reference ' + ref); S.keepScroll = true; render();
+  },
+  async cancelbk(id) { await api.update('bookings', id, { status: 'cancelled' }); toast('Booking cancelled'); S.keepScroll = true; render(); },
+  async bpaid(id) {
+    const b = await api.one('bookings', { id }); const sl = await api.one('session_slots', { id: b.slot_id });
+    const pay = await api.insert('payments', { client_id: b.client_id, amount_cents: sl?.price_cents || 0, method: 'eft', status: 'paid', reference: b.reference, paid_at: new Date().toISOString(), recorded_by: S.me.id, notes: 'Booking: ' + (sl?.title || '') });
+    await api.update('bookings', id, { status: 'confirmed', payment_id: pay.id });
+    const c = await api.one('clients', { id: b.client_id });
+    toast(hasAccess(c) ? 'Payment recorded. Booking confirmed.' : 'Payment recorded. Now switch on their access.'); S.keepScroll = true; render();
+  },
+  async bcancel(id) { await api.update('bookings', id, { status: 'cancelled' }); toast('Booking cancelled'); S.keepScroll = true; render(); },
+  async bdone(id) { await api.update('bookings', id, { status: 'completed' }); toast('Marked completed'); S.keepScroll = true; render(); },
+  async access(cid, on) {
+    const c = await api.one('clients', { id: cid });
+    const patch = { access_active: on === '1' };
+    if (on === '1') { if (c.status !== 'active') patch.status = 'active'; if (!c.coach_id) patch.coach_id = S.me.id; if (c.access_until && c.access_until < today()) patch.access_until = null; }
+    await api.update('clients', cid, patch); toast(on === '1' ? 'Access switched on. The client can now see their programme.' : 'Access switched off'); S.keepScroll = true; render();
+  },
+  async slotopen(id, v) { await api.update('session_slots', id, { is_open: v === '1' }); toast(v === '1' ? 'Bookings opened' : 'Bookings closed'); S.keepScroll = true; render(); },
+  async delslot(id) {
+    if ((await api.list('bookings', { slot_id: id })).some(b => b.status !== 'cancelled')) { toast('This session has bookings. Cancel them first or close bookings.'); return; }
+    if (S.confirmDel !== id) { S.confirmDel = id; toast('Tap delete again to confirm'); setTimeout(() => S.confirmDel = null, 4000); return; }
+    for (const b of await api.list('bookings', { slot_id: id })) await api.remove('bookings', b.id);
+    await api.remove('session_slots', id); toast('Session deleted'); S.keepScroll = true; render();
+  },
+  async newprogfor(cid) { S.tab = 'programmes'; S.view = null; S.stack = []; S.prefillClient = cid; await render(); const sel = document.querySelector('[data-form=newprog] [name=client_id]'); if (sel) { sel.value = cid; sel.closest('details').open = true; } }
+};
+async function copyProgramme(tplId, cid) {
+  const t = await api.one('programmes', { id: tplId }); const tree = await programmeTree(tplId);
+  for (const o of await api.list('programmes', { client_id: cid, status: 'active' })) await api.update('programmes', o.id, { status: 'completed' });
+  const np = await api.insert('programmes', { coach_id: S.me.id, client_id: cid, name: t.name, goal: t.goal, notes: t.notes, weeks: t.weeks, is_template: false, status: 'active', starts_on: today() });
+  for (const w of tree) { const nw = await api.insert('workouts', { programme_id: np.id, week: w.week, day: w.day, title: w.title, notes: w.notes || null }); for (const it of w.items) { const { id, workout_id, created_at, ...rest } = it; await api.insert('workout_exercises', { ...rest, workout_id: nw.id }); } }
+  return np;
+}
+async function logNutrition(add, note) {
+  const me = S.me.id; const ex = await api.one('nutrition_logs', { client_id: me, log_date: today() });
+  const base = ex || { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, water_ml: 0 };
+  const patch = {}; for (const [k, v] of Object.entries(add)) patch[k] = Math.max(0, (base[k] || 0) + (v || 0));
+  if (note) patch.notes = (ex?.notes ? ex.notes + '\n' : '') + note;
+  if (ex) await api.update('nutrition_logs', ex.id, patch); else await api.insert('nutrition_logs', { client_id: me, log_date: today(), ...base, ...patch });
+}
+function startTimer(sec) { S.timer = { end: Date.now() + sec * 1000 }; tick(); if (!document.getElementById('timer')) { const m = document.querySelector('main.page'); m?.insertAdjacentHTML('afterbegin', timerHtml()); } }
+function tick() { clearInterval(S.timerInt); S.timerInt = setInterval(() => { const left = Math.ceil((S.timer.end - Date.now()) / 1000); const el = document.getElementById('tleft'); if (left <= 0) { stopTimer(); toast('Rest over. Next set.'); try { navigator.vibrate?.(300); } catch {} return; } if (el) el.textContent = Math.floor(left / 60) + ':' + pad(left % 60); }, 250); }
+function stopTimer() { clearInterval(S.timerInt); S.timer = null; document.getElementById('timer')?.remove(); }
+
+// =====================================================================
+// FORMS
+// =====================================================================
+const F = {
+  async signup(d, f) {
+    if (!d.consent) throw new Error('Please tick the consent box to continue.');
+    if ((d.password || '').length < 8) throw new Error('Use a password of at least 8 characters.');
+    const r = await api.signUp(d);
+    if (r.confirm) { S.authMode = 'login'; render(); toast('Check your email to confirm your account, then sign in.'); return; }
+    await boot();
+  },
+  async login(d) { await api.signIn(d); await boot(); },
+  async profile(d) {
+    const me = S.me.id;
+    await api.update('profiles', me, { full_name: d.full_name.trim(), phone: d.phone || null });
+    const c = await api.one('clients', { id: me });
+    const patch = { date_of_birth: d.date_of_birth || null, height_cm: num(d.height_cm), start_weight_kg: num(d.start_weight_kg), experience: d.experience || null, goals: d.goals || null, availability: d.availability || null, equipment: d.equipment || [], limitations: d.limitations || null, health_consent_at: d.health_consent ? (c?.health_consent_at || new Date().toISOString()) : null };
+    if (d.limitations && !d.health_consent) throw new Error('Please tick the health consent box to save health information, or clear that field.');
+    await api.update('clients', me, patch);
+    S.profile.full_name = d.full_name.trim(); toast('Profile saved'); S.keepScroll = true; render();
+  },
+  async food(d, f) {
+    const add = { calories: num(d.calories) || 0, protein_g: num(d.protein_g) || 0, carbs_g: num(d.carbs_g) || 0, fat_g: num(d.fat_g) || 0 };
+    if (!Object.values(add).some(Boolean) && !d.what) throw new Error('Enter what you ate or the numbers.');
+    await logNutrition(add, d.what ? d.what.trim() + (add.calories ? ` (${add.calories} kcal)` : '') : null); toast('Added'); S.keepScroll = true; render();
+  },
+  async metric(d) {
+    const me = S.me.id; const m = {}; ['waist_cm', 'chest_cm', 'hips_cm'].forEach(k => { if (num(d[k])) m[k] = num(d[k]); });
+    const ex = await api.one('body_metrics', { client_id: me, measured_on: d.measured_on });
+    if (ex) await api.update('body_metrics', ex.id, { weight_kg: num(d.weight_kg), measurements: { ...ex.measurements, ...m } });
+    else await api.insert('body_metrics', { client_id: me, measured_on: d.measured_on, weight_kg: num(d.weight_kg), measurements: m });
+    toast('Saved'); S.keepScroll = true; render();
+  },
+  async checkin(d) {
+    const me = S.me.id; const row = { weight_kg: num(d.weight_kg), energy: +d.energy, training_consistency: +d.training_consistency, nutrition_consistency: +d.nutrition_consistency, challenges: d.challenges || null, questions: d.questions || null, feedback: d.feedback || null };
+    const ex = await api.one('check_ins', { client_id: me, week_of: monday() });
+    if (ex) await api.update('check_ins', ex.id, row); else await api.insert('check_ins', { client_id: me, week_of: monday(), ...row });
+    if (row.weight_kg && !(await api.one('body_metrics', { client_id: me, measured_on: today() }))) await api.insert('body_metrics', { client_id: me, measured_on: today(), weight_kg: row.weight_kg, measurements: {} });
+    toast('Check-in sent to your coach'); A.back();
+  },
+  async finish(d, f) {
+    const wid = f.dataset.id; const w = await api.one('workouts', { id: wid });
+    const items = (await api.list('workout_exercises', { workout_id: wid })).sort((a, b) => a.position - b.position);
+    const dr = S.draft[wid] || {};
+    const rows = [];
+    items.forEach((it, i) => { const exId = dr['sub' + i] || it.exercise_id; const n = Math.max(1, it.sets || 3); for (let s = 0; s < n; s++) { const v = dr[`${i}-${s}`] || {}; if (!v.done) continue; rows.push({ exercise_id: exId, set_number: s + 1, reps: num(v.reps ?? parseInt(it.reps)), load_kg: num(v.kg ?? parseFloat(it.load)) }); } });
+    if (!rows.length) throw new Error('Tick ✓ on the sets you completed first.');
+    const { logs, sets } = await clientSets(S.me.id); const before = prsFrom(logs, sets);
+    const log = await api.insert('workout_logs', { client_id: S.me.id, workout_id: wid, title: w?.title || 'Workout', completed_at: new Date().toISOString(), session_rpe: +d.session_rpe, notes: d.notes || null });
+    for (const r of rows) await api.insert('set_logs', { workout_log_id: log.id, ...r });
+    await exercises();
+    const newPrs = []; rows.forEach(r => { if (!r.load_kg || !r.reps) return; const v = e1rm(r.load_kg, r.reps); if (before[r.exercise_id] && v > before[r.exercise_id].v && !newPrs.includes(r.exercise_id)) newPrs.push(r.exercise_id); });
+    for (const ex of newPrs) await api.insert('milestones', { client_id: S.me.id, title: 'New PR: ' + exName(ex), kind: 'pr', achieved_on: today() });
+    delete S.draft[wid]; stopTimer();
+    toast(newPrs.length ? `Workout complete. New PR: ${newPrs.map(exName).join(', ')}!` : `Workout complete. ${rows.length} sets logged.`);
+    S.view = null; S.stack = []; S.tab = 'home'; render();
+  },
+  async send(d, f) {
+    const body = (d.body || '').trim(); if (!body) return;
+    await api.insert('messages', { client_id: f.dataset.cid, sender_id: S.me.id, body });
+    S.keepScroll = true; await render(); window.scrollTo(0, document.body.scrollHeight);
+  },
+  async newprog(d) {
+    const p = await api.insert('programmes', { coach_id: S.me.id, client_id: d.client_id || null, is_template: !d.client_id, name: d.name.trim(), goal: d.goal || null, notes: d.notes || null, weeks: Math.min(52, Math.max(1, +d.weeks || 4)), status: 'draft', starts_on: today() });
+    S.seg.bweek = 1; toast('Programme created. Add workouts.'); go('builder', { id: p.id });
+  },
+  async addworkout(d, f) {
+    if (!d.day) throw new Error('This week already has 7 workouts.');
+    await api.insert('workouts', { programme_id: f.dataset.pid, week: +f.dataset.week, day: +d.day, title: d.title.trim(), notes: d.notes || null }); toast('Workout added'); S.keepScroll = true; render();
+  },
+  async additem(d, f) {
+    await api.insert('workout_exercises', { workout_id: f.dataset.wid, exercise_id: d.exercise_id, position: +f.dataset.pos, sets: num(d.sets), reps: d.reps || null, load: d.load || null, rest_seconds: num(d.rest_seconds), tempo: d.tempo || null, progression_note: d.progression_note || null, substitute_id: d.substitute_id || null });
+    S.openAdd = f.dataset.wid; toast('Exercise added'); S.keepScroll = true; render();
+  },
+  async copytpl(d, f) { await copyProgramme(d.tpl, f.dataset.cid); toast('Programme copied and published'); S.keepScroll = true; render(); },
+  async copytpl2(d, f) { await copyProgramme(f.dataset.tpl, d.cid); toast('Copied and published to client'); },
+  async nplan(d, f) {
+    const cid = f.dataset.cid;
+    for (const o of await api.list('nutrition_plans', { client_id: cid, is_active: true })) await api.update('nutrition_plans', o.id, { is_active: false });
+    await api.insert('nutrition_plans', { client_id: cid, coach_id: S.me.id, calories: num(d.calories), protein_g: num(d.protein_g), carbs_g: num(d.carbs_g), fat_g: num(d.fat_g), water_ml: num(d.water_ml), guidance: d.guidance || null, meal_plan_text: d.meal_plan_text || null, is_active: true });
+    toast('Nutrition targets sent'); S.keepScroll = true; render();
+  },
+  async reply(d, f) { await api.update('check_ins', f.dataset.id, { coach_response: d.coach_response.trim(), reviewed_at: new Date().toISOString(), reviewed_by: S.me.id }); toast('Reply sent'); S.keepScroll = true; render(); },
+  async exsave(d, f) {
+    const row = { name: d.name.trim(), category: d.category, difficulty: d.difficulty, muscle_groups: d.muscle_groups.split(',').map(s => s.trim()).filter(Boolean), equipment: d.equipment.split(',').map(s => s.trim()).filter(Boolean), default_sets: num(d.default_sets), default_reps: d.default_reps || null, instructions: d.instructions || '', video_url: d.video_url || null };
+    if (f.dataset.id) await api.update('exercises', f.dataset.id, row); else await api.insert('exercises', { ...row, created_by: S.me.id });
+    await exercises(true); toast('Exercise saved'); A.back();
+  },
+  async announce(d) { await api.insert('announcements', { author_id: S.me.id, title: d.title.trim(), body: d.body.trim(), published: true }); toast('Posted to all clients'); S.keepScroll = true; render(); },
+  async payment(d) {
+    const paid = d.status === 'paid';
+    await api.insert('payments', { client_id: d.client_id, amount_cents: Math.round(+d.amount * 100), method: d.method, status: d.status, reference: d.reference || null, paid_at: paid ? new Date().toISOString() : null, recorded_by: S.me.id });
+    if (paid && d.grant) { await A.access(d.client_id, '1'); toast('Payment recorded and access switched on'); return; }
+    toast('Payment recorded'); S.keepScroll = true; render();
+  },
+  async slot(d) {
+    const base = new Date(d.date + 'T' + d.time);
+    if (isNaN(base)) throw new Error('Check the date and time.');
+    const n = d.repeat ? 4 : 1;
+    for (let i = 0; i < n; i++) { const t = new Date(base); t.setDate(t.getDate() + 7 * i); await api.insert('session_slots', { coach_id: S.me.id, title: d.title.trim(), starts_at: t.toISOString(), duration_min: +d.duration_min, price_cents: Math.round(+d.price * 100), capacity: +d.capacity, location: d.location || null, notes: d.notes || null, is_open: true }); }
+    toast(n > 1 ? '4 weekly sessions added' : 'Session added'); S.keepScroll = true; render();
+  },
+  async payset(d) {
+    const ex = await api.one('settings', { key: 'payment_instructions' });
+    if (ex) await api.update('settings', ex.id, { value: d.value.trim() }); else await api.insert('settings', { key: 'payment_instructions', value: d.value.trim() });
+    toast('Banking details saved'); S.keepScroll = true; render();
+  },
+  libsearch(d) { S.seg.q = d.q; S.keepScroll = true; render(); }
+};
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const [act, ...args] = b.dataset.act.split(':');
+  if (A[act]) { e.preventDefault(); Promise.resolve(A[act](...args)).catch(err => toast(err.message)); }
+});
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('form[data-form]'); if (!f) return;
+  e.preventDefault();
+  const bad = [...f.elements].filter(x => x.willValidate && !x.checkValidity());
+  if (bad.length) { bad[0].focus(); bad[0].reportValidity?.(); const er = f.querySelector('#autherr'); if (er) er.textContent = 'Please complete the highlighted fields.'; return; }
+  const fd = new FormData(f); const d = Object.fromEntries(fd);
+  if (fd.getAll('equipment').length || f.querySelector('[name=equipment]')) d.equipment = fd.getAll('equipment');
+  const btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+  try { await F[f.dataset.form](d, f); }
+  catch (err) { const er = f.querySelector('#autherr'); if (er) er.textContent = err.message; else toast(err.message); }
+  finally { if (btn && btn.isConnected) btn.disabled = false; }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.set) { const [wid, k, field] = t.dataset.set.split(':'); const d = S.draft[wid] ||= {}; (d[k] ||= {})[field] = t.value; }
+  if (t.dataset.out) document.getElementById(t.dataset.out).textContent = t.value;
+});
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.dataset.status) { await api.update('clients', t.dataset.status, { status: t.value }); toast('Status updated'); }
+  if (t.dataset.until) { await api.update('clients', t.dataset.until, { access_until: t.value || null }); toast(t.value ? 'Access ends after ' + fmtDate(t.value) : 'No end date'); S.keepScroll = true; render(); }
+});
+
+// ---------- boot ----------
+async function boot() {
+  const u = await api.user();
+  if (!u) { S.me = null; return render(); }
+  S.me = u;
+  S.profile = await api.one('profiles', { id: u.id });
+  if (!S.profile) { await api.signOut(); S.me = null; return render(); }
+  if (S.profile.role === 'client' && !(await api.one('clients', { id: u.id }))) await api.insert('clients', { id: u.id });
+  if (S.profile.role === 'client') await myClient();
+  S.tab = 'home'; S.view = null; S.stack = [];
+  await render();
+}
+(async () => {
+  try { api = LIVE ? await supaApi() : localApi(); }
+  catch (err) { app.innerHTML = `<div class="auth"><h1>Can't connect</h1><p class="muted" style="margin-top:8px">${esc(err.message)}. Check your connection and try again.</p></div>`; return; }
+  if (LIVE) api.sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { S.me = null; render(); } });
+  await boot();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+}
+</script>
+</body>
+</html>
