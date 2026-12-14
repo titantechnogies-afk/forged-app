@@ -11,7 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="FORGED">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -46,6 +47,18 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tabs .dot{position:absolute;top:4px;left:calc(50% + 8px);min-width:16px;height:16px;border-radius:8px;background:var(--or);color:#0A0A0B;font-size:10.5px;line-height:16px;padding:0 4px}
 /* blocks */
 .card{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.inst{display:flex;align-items:center;gap:12px;background:linear-gradient(120deg,rgba(57,255,20,.16),var(--s1) 70%);border:1px solid rgba(57,255,20,.5);border-radius:14px;padding:12px 12px 12px 14px;margin-bottom:14px}
+.inst img{width:42px;height:42px;border-radius:10px;flex:none}
+.inst div{flex:1;min-width:0}.inst b{display:block;font:800 italic 17px/1.1 var(--d);text-transform:uppercase}.inst small{color:var(--ash);font-size:12.5px}
+.inst .btn{width:auto;padding:10px 14px;min-height:0;font-size:14px;margin:0}
+.inst .x{background:none;border:0;color:var(--ash);font-size:22px;line-height:1;padding:4px;cursor:pointer}
+.isheet{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center}
+.isheet>div{background:var(--s1);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:22px 20px calc(22px + var(--bot))}
+.isheet h2{margin:0 0 4px}.isheet ol{margin:16px 0 18px;padding:0;list-style:none;display:grid;gap:12px;counter-reset:s}
+.isheet li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.45}
+.isheet li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--or);color:#000;font-weight:800;display:grid;place-items:center;font-size:14px}
+.isheet .ico{display:inline-grid;place-items:center;vertical-align:-5px;width:24px;height:24px;border:1px solid var(--line);border-radius:6px;background:var(--s2);margin:0 2px}
+.isheet .ico svg{width:15px;height:15px}
 .card.hot{border-color:rgba(57,255,20,.6);background:linear-gradient(160deg,rgba(57,255,20,.14),var(--s1) 60%)}
 .card h2{font-size:22px}.card h3{font-size:18px}
 .lab{font-size:13px;color:var(--ash);font-weight:600}
@@ -400,7 +413,8 @@ function shell(title, body, { back = false, actions = '' } = {}) {
   const head = back
     ? `<button class="back" data-act="back" aria-label="Back"><span class="chev" style="transform:rotate(135deg)"></span></button><h1>${esc(title)}</h1>${actions}`
     : `<div class="mark">${LOGO}<span>FORGED</span></div>${actions}`;
-  return `<header class="top">${head}</header><main class="page">${S.timer ? timerHtml() : ''}${body}</main>
+  const inst = !back && !S.view && S.tab === 'home' ? INST.card() : '';
+  return `<header class="top">${head}</header><main class="page">${S.timer ? timerHtml() : ''}${inst}${body}</main>
   <nav class="tabs" aria-label="Main">${tabs.map(([k, l, ic]) => `<button data-act="tab:${k}" ${S.tab === k && !S.view ? 'aria-current="page"' : ''}>${icon(ic)}${l}${S.badges?.[k] ? `<span class="dot">${S.badges[k]}</span>` : ''}</button>`).join('')}</nav>`;
 }
 function timerHtml() { const left = Math.max(0, Math.ceil((S.timer.end - Date.now()) / 1000)); return `<div class="timer" id="timer"><span>Rest</span><b id="tleft">${Math.floor(left / 60)}:${pad(left % 60)}</b><button data-act="stoptimer">Skip</button></div>`; }
@@ -422,6 +436,52 @@ async function render() {
 }
 const go = (name, data = {}) => { if (S.view) S.stack.push(S.view); S.view = { name, ...data }; render(); };
 
+// ---------- install to home screen ----------
+const INST = (() => {
+  const ua = navigator.userAgent || '';
+  const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /android/i.test(ua);
+  const inApp = /FBAN|FBAV|Instagram|Line\/|; wv\)/i.test(ua);
+  let deferred = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
+  addEventListener('appinstalled', () => { deferred = null; store.set('forged-installed', '1'); document.querySelectorAll('.inst').forEach(x => x.remove()); toast('FORGED is on your home screen'); });
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const show = () => !standalone() && !store.get('forged-installed') && !store.get('forged-inst-hide');
+  const SHARE = '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span>';
+  const DOTS = '<span class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></span>';
+  const PLUS = '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span>';
+  function steps() {
+    if (ios) return `<h2>Add FORGED to your iPhone</h2><p class="muted">It opens full screen, just like an app from the App Store.</p><ol>
+      <li><span>Make sure this page is open in <b>Safari</b>. If you came from WhatsApp or Instagram, tap the <b>Safari compass</b> or <b>Open in Safari</b> first.</span></li>
+      <li><span>Tap the <b>Share</b> button ${SHARE} at the bottom of the screen (on iPad it is at the top).</span></li>
+      <li><span>Scroll down and tap <b>Add to Home Screen</b> ${PLUS}.</span></li>
+      <li><span>Tap <b>Add</b>. The FORGED icon appears on your home screen.</span></li></ol>`;
+    if (android || inApp) return `<h2>Add FORGED to your phone</h2><p class="muted">It opens full screen, just like an app from the Play Store.</p><ol>
+      <li><span>Make sure this page is open in <b>Chrome</b>. If you came from WhatsApp or Instagram, tap ${DOTS} and choose <b>Open in Chrome</b> first.</span></li>
+      <li><span>Tap the menu ${DOTS} at the top right.</span></li>
+      <li><span>Tap <b>Install app</b> or <b>Add to Home screen</b>.</span></li>
+      <li><span>Tap <b>Install</b>. The FORGED icon appears on your home screen.</span></li></ol>`;
+    return `<h2>Install FORGED</h2><p class="muted">Best on your phone. Open www.forgedhybridperformance.com/app on your iPhone or Android phone and add it to your home screen.</p><ol>
+      <li><span>On a computer in Chrome or Edge, click the install icon ${PLUS} at the right of the address bar.</span></li>
+      <li><span>Click <b>Install</b>.</span></li></ol>`;
+  }
+  return {
+    card() {
+      if (!show()) return '';
+      return `<div class="inst"><img src="icon-192.png" alt=""><div><b>Get the FORGED app</b><small>Add it to your home screen in seconds</small></div><button class="btn" data-act="install">Install</button><button class="x" data-act="insthide" aria-label="Hide">×</button></div>`;
+    },
+    async go() {
+      if (deferred) { deferred.prompt(); const r = await deferred.userChoice.catch(() => ({})); deferred = null; if (r.outcome === 'accepted') return; }
+      const el = document.createElement('div'); el.className = 'isheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+      el.innerHTML = `<div>${steps()}<button class="btn" data-close>Got it</button></div>`;
+      el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
+      document.body.appendChild(el); el.querySelector('[data-close]').focus();
+    },
+    standalone,
+    hide() { store.set('forged-inst-hide', '1'); document.querySelectorAll('.inst').forEach(x => x.remove()); toast('You can install the app any time from Profile'); }
+  };
+})();
+
 // ---------- auth ----------
 function authView() {
   const mode = S.authMode || 'signup';
@@ -429,6 +489,7 @@ function authView() {
    <div>${LOGO}</div>
    <div class="big" style="margin-top:18px">Built through discipline.<span>Defined by performance.</span></div>
    <div class="tagl"><span>Strength</span><b>/</b><span>Discipline</span><b>/</b><span>Performance</span><b>/</b><span>Transformation</span></div>
+   ${INST.card()}
    <div class="seg"><button data-act="authmode:signup" ${mode === 'signup' ? 'aria-current="true"' : ''}>Join FORGED</button><button data-act="authmode:login" ${mode === 'login' ? 'aria-current="true"' : ''}>Sign in</button></div>
    <form class="f" data-form="${mode}" novalidate>
     ${mode === 'signup' ? '<label>Full name<input name="full_name" required minlength="2" autocomplete="name"></label>' : ''}
@@ -559,6 +620,7 @@ const CLIENT = {
         <button class="btn" type="submit">Save profile</button></form></div>
       <div class="card"><h3>Install the app</h3><p class="muted" style="margin-top:6px">iPhone: open in Safari, tap Share, then Add to Home Screen. Android: open in Chrome, tap the menu, then Install app.</p></div>
       <details class="card"><summary>My data (POPIA)</summary><p class="muted" style="margin:8px 0">Everything stored about you. Copy it any time, or ask your coach to delete your account.</p><button class="btn ghost sm" data-act="mydata">Show my data</button><div id="mydata"></div></details>
+      ${INST.standalone() ? '' : '<button class="btn ghost" style="margin-bottom:10px" data-act="instshow">Add the app to your home screen</button>'}
       <button class="btn ghost" data-act="signout">Sign out</button>`);
   }
 };
@@ -699,6 +761,7 @@ const COACH = {
       body = `<div class="card"><h3>${esc(S.profile.full_name)}</h3><p class="muted">${esc(S.profile.email || '')} · ${esc(S.profile.role)}</p></div>
       <div class="card"><h3>EFT banking details</h3><p class="muted" style="margin-top:4px">Shown to clients with their booking reference.</p><form class="f" data-form="payset" style="margin-top:10px"><textarea name="value" required placeholder="Bank:&#10;Account name:&#10;Account number:&#10;Branch code:&#10;Account type:">${esc(info)}</textarea><button class="btn" type="submit">Save banking details</button></form></div>
       <div class="card"><h3>App mode</h3><p class="muted" style="margin-top:6px">${LIVE ? 'Live: connected to the FORGED database.' : 'On this device: data is saved in this browser only. Add the Supabase URL and key in the app\'s CONFIG to go live and sync across devices.'}</p>${LIVE ? '' : '<button class="btn ghost sm" style="margin-top:10px" data-act="resetdemo">Erase all on-device data</button>'}</div>
+      ${INST.standalone() ? '' : '<button class="btn ghost" style="margin-bottom:10px" data-act="instshow">Add the app to your home screen</button>'}
       <button class="btn ghost" data-act="signout">Sign out</button>`;
     }
     return shell('', `<h2 style="font-size:30px;margin-bottom:14px">More</h2>${segs}${body}`);
@@ -865,6 +928,9 @@ const A = {
   pseg(k) { S.seg.prog = k; S.keepScroll = true; render(); },
   cf(k) { S.seg.cf = k; S.keepScroll = true; render(); },
   cat(k) { S.seg.cat = k; S.keepScroll = true; render(); },
+  install() { return INST.go(); },
+  insthide() { INST.hide(); },
+  instshow() { store.del('forged-inst-hide'); INST.go(); },
   more(k) { S.seg.more = k; if (S.tab !== 'more' || S.view) { S.tab = 'more'; S.view = null; S.stack = []; } render(); },
   bweek(w) { S.seg.bweek = +w; S.keepScroll = true; render(); },
   cseg(id, k) { S.seg.client = k; S.view = { name: 'client', id }; S.keepScroll = true; render(); },

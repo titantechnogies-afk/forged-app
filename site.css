@@ -460,3 +460,14 @@ h1,h2,h3,.logo{font-style:italic}
 .gal-i::after{content:"";position:absolute;inset:auto 0 0 0;height:4px;background:var(--or);box-shadow:0 0 18px var(--or)}
 .gal-i.g0 img{object-position:center 20%}
 @media(max-width:800px){.gal{grid-template-columns:1fr 1fr}.gal-i.g1{grid-column:1/-1;order:-1;aspect-ratio:800/660}}
+
+/* get the app */
+.getapp{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:22px;align-items:stretch}
+.ga-h{display:flex;flex-direction:column;justify-content:center;gap:6px}
+.ga-h b{font:800 italic 28px/1.05 var(--d);text-transform:uppercase;color:var(--or)}
+.ga-h span{color:var(--ash)}
+.ga-c{background:var(--s1);border:1px solid var(--line);border-top:3px solid var(--or);border-radius:12px;padding:16px 18px}
+.ga-c h3{margin:0 0 8px;font:800 italic 22px/1 var(--d);text-transform:uppercase}
+.ga-c ol{margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ash);font-size:15px}
+.ga-c b{color:var(--ink)}
+@media(max-width:860px){.getapp{grid-template-columns:1fr}}
