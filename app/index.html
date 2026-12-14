@@ -172,7 +172,7 @@ pre.data{white-space:pre-wrap;font-size:12px;background:var(--s2);padding:10px;b
 // Empty = "on this device" mode: everything works and is saved in this
 // browser only (for testing and demos).
 // =====================================================================
-const CONFIG = { supabaseUrl: '', supabaseAnonKey: '' };
+const CONFIG = { supabaseUrl: 'https://lqpzypegmdwchkskioll.supabase.co', supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxcHp5cGVnbWR3Y2hrc2tpb2xsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzEwNTUsImV4cCI6MjExMjg0NzA1NX0.unx-VMQ_gdTHDIvzEf5VDlFVSQnPvXIkzO3zxUdirfc' };
 // Only this email gets the coach account in on-device mode. Everyone else signs up as a client.
 const COACH_EMAIL = 'rich@forgedhybridperformance.com';
 const LIVE = !!CONFIG.supabaseUrl;
@@ -306,7 +306,7 @@ async function supaApi() {
     async update(t, id, patch) { return chk(await sb.from(t).update(patch).eq('id', id).select().single()); },
     async remove(t, id) { chk(await sb.from(t).delete().eq('id', id)); },
     async signUp({ full_name, email, password }) {
-      const d = chk(await sb.auth.signUp({ email, password, options: { data: { full_name } } }));
+      const d = chk(await sb.auth.signUp({ email, password, options: { data: { full_name }, emailRedirectTo: location.origin + location.pathname } }));
       if (!d.session) return { confirm: true };
       return { id: d.user.id };
     },
