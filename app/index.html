@@ -59,6 +59,33 @@ button,input,select,textarea{font:inherit;color:inherit}
 .isheet li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--or);color:#000;font-weight:800;display:grid;place-items:center;font-size:14px}
 .isheet .ico{display:inline-grid;place-items:center;vertical-align:-5px;width:24px;height:24px;border:1px solid var(--line);border-radius:6px;background:var(--s2);margin:0 2px}
 .isheet .ico svg{width:15px;height:15px}
+.wt{position:fixed;inset:0;z-index:95;background:#050506;display:flex;flex-direction:column;padding:calc(14px + var(--top)) 18px calc(18px + var(--bot));color:var(--ink)}
+.wt.work{background:radial-gradient(120% 80% at 50% 30%,rgba(57,255,20,.22),rgba(5,5,6,0) 70%),#050506}
+.wt.rest{background:radial-gradient(120% 80% at 50% 30%,rgba(201,204,209,.14),rgba(5,5,6,0) 70%),#050506}
+.wt-top{display:flex;justify-content:space-between;align-items:center}
+.wt-top b{font:800 italic 20px/1 var(--d);text-transform:uppercase;letter-spacing:.02em}
+.wt-x{background:var(--s2);border:1px solid var(--line);color:var(--ink);width:44px;height:44px;border-radius:50%;font-size:22px;cursor:pointer}
+.wt-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px}
+.wt-ph{font:800 italic 30px/1 var(--d);text-transform:uppercase;letter-spacing:.04em;color:var(--ash)}
+.wt.work .wt-ph{color:var(--or);text-shadow:var(--glow)}
+.wt-clock{font:800 clamp(88px,30vw,200px)/1 var(--d);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.wt-sub{font:700 20px/1.2 var(--d);text-transform:uppercase;color:var(--steel);letter-spacing:.04em}
+.wt-bar{height:8px;border-radius:4px;background:var(--s2);overflow:hidden;width:100%;max-width:520px;margin:10px auto 0}
+.wt-bar i{display:block;height:100%;width:0;background:var(--or);box-shadow:var(--glow)}
+.wt-btns{display:flex;gap:10px;max-width:520px;width:100%;margin:0 auto}
+.wt-btns .btn{flex:1;margin:0;min-height:58px;font-size:18px}
+.wt-rounds{font:800 italic 22px/1 var(--d);color:var(--ink);text-transform:uppercase;min-height:22px}
+.wtset .seg{margin:12px 0 14px}.wtset .seg button{flex:1 0 auto}
+.wtset .row2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.wtset label{font-size:13px;color:var(--ash);display:flex;flex-direction:column;gap:6px}
+.wtset input{background:var(--s2);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:12px;font-size:18px;width:100%;box-sizing:border-box}
+.wtset .hint{font-size:13px;color:var(--ash);margin:10px 0 14px;min-height:18px}
+.toolcard{display:flex;align-items:center;gap:12px}.toolcard .grow{flex:1}.toolcard .btn{width:auto;margin:0}
+.proof{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.proof label.btn{display:inline-flex;width:auto;cursor:pointer;margin:0;position:relative}
+.proof input[type=file]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.proof .ok{color:var(--or);font-weight:700}
+.slipv img{max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:10px;border:1px solid var(--line)}
 .card.hot{border-color:rgba(57,255,20,.6);background:linear-gradient(160deg,rgba(57,255,20,.14),var(--s1) 60%)}
 .card h2{font-size:22px}.card h3{font-size:18px}
 .lab{font-size:13px;color:var(--ash);font-weight:600}
@@ -283,7 +310,12 @@ function localApi() {
     },
     async user() { const id = store.get('forged-session'); return id && db.users.some(u => u.id === id) ? { id } : null; },
     async signOut() { store.del('forged-session'); },
-    async reset() { store.del('forged-db'); store.del('forged-session'); }
+    async reset() { store.del('forged-db'); store.del('forged-session'); store.del('forged-files'); },
+    async upload(bucket, path, file) {
+      const url = await new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => fail(new Error('Could not read the file')); r.readAsDataURL(file); });
+      const f = store.get('forged-files') || {}; f[bucket + '/' + path] = url; store.set('forged-files', f); return path;
+    },
+    async fileUrl(bucket, path) { return (store.get('forged-files') || {})[bucket + '/' + path] || ''; }
   };
 }
 
@@ -313,7 +345,9 @@ async function supaApi() {
     async signIn({ email, password }) { const d = chk(await sb.auth.signInWithPassword({ email, password })); return { id: d.user.id }; },
     async user() { const { data } = await sb.auth.getSession(); return data.session ? { id: data.session.user.id } : null; },
     async signOut() { await sb.auth.signOut(); },
-    async reset() {}
+    async reset() {},
+    async upload(bucket, path, file) { chk(await sb.storage.from(bucket).upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })); return path; },
+    async fileUrl(bucket, path) { return chk(await sb.storage.from(bucket).createSignedUrl(path, 600)).signedUrl; }
   };
 }
 
@@ -326,11 +360,15 @@ const money = c => 'R' + ((c || 0) / 100).toLocaleString('en-ZA', { minimumFract
 const slotWhen = s => { const d = new Date(s.starts_at); return { day: d.getDate(), mon: d.toLocaleDateString('en-ZA', { month: 'short' }), wd: d.toLocaleDateString('en-ZA', { weekday: 'long' }), time: d.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' }) }; };
 async function myClient() { S.client = await api.one('clients', { id: S.me.id }); return S.client; }
 async function payInfo() { return (await api.one('settings', { key: 'payment_instructions' }))?.value || ''; }
-const payBox = (b, slot, info) => `<div class="pay"><p class="lab">Pay ${slot ? money(slot.price_cents) : ''} by EFT using this reference</p><b class="ref">${esc(b.reference)}</b>${info ? `<p class="muted" style="white-space:pre-wrap;margin-top:6px">${esc(info)}</p>` : '<p class="muted" style="margin-top:6px">Your coach will send banking details.</p>'}<p class="muted" style="margin-top:6px;font-size:13px">Your coach confirms once the payment reflects, then switches on your access.</p></div>`;
+const payBox = (b, slot, info) => `<div class="pay"><p class="lab">Pay ${slot ? money(slot.price_cents) : ''} by EFT using this reference</p><b class="ref">${esc(b.reference)}</b>${info ? `<p class="muted" style="white-space:pre-wrap;margin-top:6px">${esc(info)}</p>` : '<p class="muted" style="margin-top:6px">Your coach will send banking details.</p>'}<p class="muted" style="margin-top:6px;font-size:13px">Your coach confirms once the payment reflects, then switches on your access.</p>${proofBox(b)}</div>`;
+const proofBox = b => isCoach() || b.status !== 'pending_payment' ? '' : `<div class="proof">${b.proof_path
+  ? `<p class="ok">✓ Proof of payment sent ${b.proof_uploaded_at ? esc(fmtDate(b.proof_uploaded_at)) : ''}</p><p class="muted" style="font-size:13px;margin:4px 0 8px">Your coach will check it and confirm your booking.</p><label class="btn ghost sm"><span>Replace slip</span><input type="file" accept="image/*,application/pdf" data-proof="${b.id}"></label>`
+  : `<p class="muted" style="font-size:13px;margin-bottom:8px">Paid already? Upload your EFT slip or a screenshot so your coach can confirm faster.</p><label class="btn sm"><span>Upload proof of payment</span><input type="file" accept="image/*,application/pdf" data-proof="${b.id}"></label>`}</div>`;
 const CAL = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/></svg>';
 const LOCK_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2" fill="none" stroke="#39FF14" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#39FF14" stroke-width="2"/></svg>';
+const TIMER_CARD = `<div class="card toolcard"><div class="grow"><h3>Workout timers</h3><p class="muted" style="font-size:13px">For Time · AMRAP · EMOM · Tabata</p></div><button class="btn sm" data-act="wtimer">Open</button></div>`;
 function lockedScreen(title) {
-  return shell('', `<h2 style="font-size:30px;margin-bottom:14px">${esc(title)}</h2><div class="card hot"><div class="lock">${LOCK_ICON}</div><h2>Unlocks when your coaching starts</h2><p class="muted" style="margin-top:6px">Book a session and pay by EFT. As soon as your coach confirms your payment, your programme, nutrition and progress tracking switch on here.</p><button class="btn" style="margin-top:14px" data-act="book">Book a session</button></div>`);
+  return shell('', `<h2 style="font-size:30px;margin-bottom:14px">${esc(title)}</h2>${title === 'Train' ? TIMER_CARD : ''}<div class="card hot"><div class="lock">${LOCK_ICON}</div><h2>Unlocks when your coaching starts</h2><p class="muted" style="margin-top:6px">Book a session and pay by EFT. As soon as your coach confirms your payment, your programme, nutrition and progress tracking switch on here.</p><button class="btn" style="margin-top:14px" data-act="book">Book a session</button></div>`);
 }
 
 // ---------- shared queries ----------
@@ -482,6 +520,122 @@ const INST = (() => {
   };
 })();
 
+// ---------- workout timers: For Time, AMRAP, EMOM, Intervals/Tabata ----------
+const WT = (() => {
+  let ac = null, run = null;
+  const fmt = sec => { sec = Math.max(0, Math.round(sec)); const m = Math.floor(sec / 60); return (m >= 60 ? Math.floor(m / 60) + ':' + pad(m % 60) : m) + ':' + pad(sec % 60); };
+  const beep = (f = 880, ms = 160, vol = 0.25) => { try { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; o.connect(g); g.connect(ac.destination); const t = ac.currentTime; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000); o.start(t); o.stop(t + ms / 1000 + 0.02); } catch {} };
+  const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
+  const MODES = { fortime: 'For Time', amrap: 'AMRAP', emom: 'EMOM', intervals: 'Intervals' };
+  const DEF = { mode: 'fortime', cap: 20, amrap: 12, every: 60, emomRounds: 10, work: 20, rest: 10, rounds: 8 };
+  const cfg = () => ({ ...DEF, ...(store.get('forged-wt') || {}) });
+  const clean = c => { c.amrap = Math.max(1, c.amrap); c.every = Math.max(5, c.every); c.emomRounds = Math.max(1, c.emomRounds); c.work = Math.max(5, c.work); c.rounds = Math.max(1, c.rounds); return c; };
+  function plan(c) {
+    const P = [{ ph: 'prep', d: 10 }];
+    if (c.mode === 'fortime') P.push({ ph: 'work', d: c.cap > 0 ? c.cap * 60 : 360000, up: true, r: 1 });
+    if (c.mode === 'amrap') P.push({ ph: 'work', d: c.amrap * 60, r: 1 });
+    if (c.mode === 'emom') for (let i = 1; i <= c.emomRounds; i++) P.push({ ph: 'work', d: c.every, r: i });
+    if (c.mode === 'intervals') for (let i = 1; i <= c.rounds; i++) { P.push({ ph: 'work', d: c.work, r: i }); if (i < c.rounds && c.rest > 0) P.push({ ph: 'rest', d: c.rest, r: i }); }
+    return P;
+  }
+  function hint(c) {
+    if (c.mode === 'fortime') return `Clock counts up. ${c.cap > 0 ? 'Time cap ' + c.cap + ' min.' : 'No time cap.'} Tap Done when you finish.`;
+    if (c.mode === 'amrap') return `As many rounds as possible in ${c.amrap} min. Tap +1 Round as you go.`;
+    if (c.mode === 'emom') return `${c.emomRounds} rounds, a new one every ${c.every} s. Total ${fmt(c.every * c.emomRounds)}.`;
+    return `${c.rounds} rounds of ${c.work} s work and ${c.rest} s rest. Total ${fmt(c.rounds * c.work + (c.rounds - 1) * c.rest)}.`;
+  }
+  function fields(c) {
+    const n = (k, l, v, min, max, step = 1) => `<label>${l}<input type="number" inputmode="numeric" data-wt="${k}" value="${v}" min="${min}" max="${max}" step="${step}"></label>`;
+    if (c.mode === 'fortime') return n('cap', 'Time cap (min)', c.cap, 0, 180) + '<p class="muted" style="font-size:12px;align-self:end;grid-column:span 2">0 = no cap</p>';
+    if (c.mode === 'amrap') return n('amrap', 'Minutes', c.amrap, 1, 120);
+    if (c.mode === 'emom') return n('every', 'Every (sec)', c.every, 10, 600, 5) + n('emomRounds', 'Rounds', c.emomRounds, 1, 99);
+    return n('work', 'Work (sec)', c.work, 5, 600, 5) + n('rest', 'Rest (sec)', c.rest, 0, 600, 5) + n('rounds', 'Rounds', c.rounds, 1, 99);
+  }
+  function open() {
+    const c = cfg();
+    const el = document.createElement('div'); el.className = 'isheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+    const draw = () => {
+      el.innerHTML = `<div class="wtset"><h2>Workout timer</h2>
+        <div class="seg">${Object.entries(MODES).map(([k, l]) => `<button type="button" data-wm="${k}" ${c.mode === k ? 'aria-current="true"' : ''}>${l}</button>`).join('')}</div>
+        <div class="row2">${fields(c)}</div>
+        ${c.mode === 'intervals' ? '<button type="button" class="btn ghost sm" data-wpre style="margin-top:10px;width:auto">Use Tabata: 20 on / 10 off × 8</button>' : ''}
+        <p class="hint" id="wthint">${esc(hint(c))}</p>
+        <button class="btn" data-wgo>Start</button><button class="btn ghost" style="margin-top:8px" data-close>Close</button></div>`;
+    };
+    draw();
+    el.addEventListener('click', e => {
+      if (e.target === el || e.target.closest('[data-close]')) return el.remove();
+      const m = e.target.closest('[data-wm]'); if (m) { c.mode = m.dataset.wm; store.set('forged-wt', c); return draw(); }
+      if (e.target.closest('[data-wpre]')) { Object.assign(c, { work: 20, rest: 10, rounds: 8 }); store.set('forged-wt', c); return draw(); }
+      if (e.target.closest('[data-wgo]')) { el.remove(); start(clean(c)); }
+    });
+    el.addEventListener('input', e => { const k = e.target.dataset.wt; if (!k) return; c[k] = Math.max(0, parseInt(e.target.value) || 0); store.set('forged-wt', c); const h = el.querySelector('#wthint'); if (h) h.textContent = hint(clean({ ...c })); });
+    document.body.appendChild(el);
+  }
+  async function start(c) {
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {}
+    beep(440, 30, 0.001);
+    const P = plan(c), total = P.reduce((a, x) => a + x.d, 0);
+    run = { c, P, total, t0: performance.now(), paused: 0, pauseAt: 0, rounds: 0, lastSec: null, lastIdx: -1, done: false, lock: null };
+    try { navigator.wakeLock?.request('screen').then(l => { if (run) run.lock = l; }).catch(() => {}); } catch {}
+    const el = document.createElement('div'); el.className = 'wt'; el.id = 'wt'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', MODES[c.mode] + ' timer');
+    el.innerHTML = `<div class="wt-top"><b>${MODES[c.mode]}</b><button class="wt-x" data-wx aria-label="Close timer">×</button></div>
+      <div class="wt-mid"><div class="wt-ph" id="wtph">Get ready</div><div class="wt-clock" id="wtclk" aria-live="off">0:10</div><div class="wt-sub" id="wtsub"></div><div class="wt-rounds" id="wtr"></div><div class="wt-bar"><i id="wtbar"></i></div></div>
+      <div class="wt-btns">${c.mode === 'fortime' || c.mode === 'amrap' ? '<button class="btn ghost" data-wr>+1 Round</button>' : ''}<button class="btn ghost" data-wp>Pause</button>${c.mode === 'fortime' ? '<button class="btn" data-wd>Done</button>' : ''}</div>`;
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-wx]')) return stop();
+      if (e.target.closest('[data-wagain]')) { const cc = run.c; stop(); return start(cc); }
+      if (!run || run.done) return;
+      if (e.target.closest('[data-wr]')) { run.rounds++; beep(1200, 70, 0.15); buzz(40); paint(); }
+      const pb = e.target.closest('[data-wp]');
+      if (pb) { if (run.pauseAt) { run.paused += performance.now() - run.pauseAt; run.pauseAt = 0; pb.textContent = 'Pause'; } else { run.pauseAt = performance.now(); pb.textContent = 'Resume'; } paint(); }
+      if (e.target.closest('[data-wd]')) finish(true);
+    });
+    document.body.appendChild(el);
+    run.int = setInterval(paint, 100); paint();
+  }
+  const elapsed = () => ((run.pauseAt || performance.now()) - run.t0 - run.paused) / 1000;
+  function paint() {
+    if (!run || run.done) return; const el = document.getElementById('wt'); if (!el) return;
+    const t = elapsed(); let i = 0, acc = 0;
+    while (i < run.P.length && t >= acc + run.P[i].d) { acc += run.P[i].d; i++; }
+    if (i >= run.P.length) return finish(false);
+    const seg = run.P[i], inSeg = t - acc, left = seg.d - inSeg, c = run.c;
+    if (i !== run.lastIdx) { if (i > 0) { if (seg.ph === 'work') { beep(1320, 450, 0.3); buzz(250); } else { beep(660, 450, 0.3); buzz([120, 80, 120]); } } run.lastIdx = i; run.lastSec = null; }
+    const sec = Math.ceil(left), open = seg.up && c.cap <= 0;
+    if (!run.pauseAt && !open && sec >= 1 && sec <= 3 && sec !== run.lastSec) { beep(880, 150, 0.25); run.lastSec = sec; }
+    el.className = 'wt' + (seg.ph === 'prep' ? '' : ' ' + seg.ph);
+    document.getElementById('wtph').textContent = run.pauseAt ? 'Paused' : seg.ph === 'prep' ? 'Get ready' : seg.ph === 'rest' ? 'Rest' : c.mode === 'fortime' ? 'Go' : 'Work';
+    document.getElementById('wtclk').textContent = seg.ph !== 'prep' && seg.up ? fmt(inSeg) : fmt(left);
+    let sub = '';
+    if (seg.ph !== 'prep') {
+      if (c.mode === 'emom' || c.mode === 'intervals') sub = `Round ${seg.r} of ${c.mode === 'emom' ? c.emomRounds : c.rounds}`;
+      else if (c.mode === 'amrap') sub = `${fmt(inSeg)} done`;
+      else if (c.cap > 0) sub = `Cap ${c.cap}:00`;
+    }
+    document.getElementById('wtsub').textContent = sub;
+    document.getElementById('wtr').textContent = (c.mode === 'amrap' || c.mode === 'fortime') && run.rounds ? `${run.rounds} round${run.rounds > 1 ? 's' : ''}` : '';
+    const workT = run.total - run.P[0].d, done = Math.max(0, t - run.P[0].d);
+    document.getElementById('wtbar').style.width = (seg.ph === 'prep' ? 100 * inSeg / seg.d : open ? 100 : Math.min(100, 100 * done / workT)) + '%';
+  }
+  function finish(manual) {
+    if (!run || run.done) return; run.done = true; clearInterval(run.int);
+    beep(1320, 220, 0.3); setTimeout(() => beep(1320, 220, 0.3), 300); setTimeout(() => beep(1760, 600, 0.3), 600); buzz([300, 100, 300]);
+    const c = run.c, t = Math.max(0, elapsed() - run.P[0].d);
+    const el = document.getElementById('wt'); if (!el) return;
+    el.className = 'wt work';
+    const result = c.mode === 'fortime' ? (manual ? fmt(t) : 'Time cap') : c.mode === 'amrap' ? `${run.rounds} rd${run.rounds === 1 ? '' : 's'}` : 'Done';
+    el.querySelector('#wtph').textContent = 'Finished';
+    const clk = el.querySelector('#wtclk'); clk.textContent = result; clk.style.fontSize = result.length > 5 ? 'clamp(64px,20vw,140px)' : '';
+    el.querySelector('#wtsub').textContent = c.mode === 'fortime' ? (run.rounds ? `${run.rounds} rounds` : '') : `Total time ${fmt(t)}`;
+    el.querySelector('#wtr').textContent = '';
+    el.querySelector('#wtbar').style.width = '100%';
+    el.querySelector('.wt-btns').innerHTML = '<button class="btn ghost" data-wagain>Again</button><button class="btn" data-wx>Close</button>';
+  }
+  function stop() { if (run) { clearInterval(run.int); try { run.lock?.release(); } catch {} } run = null; document.getElementById('wt')?.remove(); }
+  return { open, stop };
+})();
+
 // ---------- auth ----------
 function authView() {
   const mode = S.authMode || 'signup';
@@ -555,7 +709,7 @@ const CLIENT = {
     }
     const hist = logs.slice(0, 8);
     body += `<div class="sec-t"><h2>History</h2></div>${hist.length ? `<div class="list">${hist.map(l => `<button class="item" data-act="logview:${l.id}"><span class="grow"><b>${esc(l.title || 'Workout')}</b><small>${esc(fmtTime(l.completed_at))}${l.session_rpe ? ' · RPE ' + l.session_rpe : ''}</small></span><span class="chev"></span></button>`).join('')}</div>` : '<div class="empty">Completed workouts will appear here.</div>'}`;
-    return shell('', `<h2 style="font-size:30px;margin-bottom:14px">Train</h2>${body}`);
+    return shell('', `<h2 style="font-size:30px;margin-bottom:14px">Train</h2>${TIMER_CARD}${body}`);
   },
   async fuel() {
     const me = S.me.id;
@@ -677,7 +831,7 @@ const COACH = {
     const wkStart = new Date(monday() + 'T00:00:00');
     const name = id => roster.find(r => r.id === id)?.p.full_name || 'Client';
     const quiet = roster.filter(r => r.status === 'active').filter(r => { const l = logs.filter(x => x.client_id === r.id).sort((a, b) => b.completed_at.localeCompare(a.completed_at))[0]; return !l || (Date.now() - new Date(l.completed_at)) > 7 * 864e5; });
-    return shell('', `<p class="lab">Coach dashboard</p><h2 style="font-size:32px;margin:2px 0 16px">${esc((S.profile.full_name || 'Coach').split(' ')[0])}'s business</h2>
+    return shell('', `${TIMER_CARD}<p class="lab">Coach dashboard</p><h2 style="font-size:32px;margin:2px 0 16px">${esc((S.profile.full_name || 'Coach').split(' ')[0])}'s business</h2>
       <div class="stats"><div class="stat"><b>${roster.filter(r => r.status === 'active').length}</b><span>Active clients</span></div><div class="stat"><b>${logs.filter(l => new Date(l.completed_at) >= wkStart).length}</b><span>Sessions this week</span></div><div class="stat"><b>${pending.length}</b><span>Check-ins to review</span></div></div>
       <div class="sec-t"><h2>Awaiting EFT payment</h2></div>${bks.length ? `<div class="list">${bks.map(b => { const sl = slotsP.find(x => x.id === b.slot_id); return `<button class="item" data-act="more:sessions"><span class="tick" style="border-color:var(--warn);color:var(--warn)">R</span><span class="grow"><b>${esc(name(b.client_id))} · ${sl ? money(sl.price_cents) : ''}</b><small>${esc(sl?.title || 'Session')} · ref ${esc(b.reference)}</small></span><span class="chev"></span></button>`; }).join('')}</div>` : '<div class="empty">No payments waiting.</div>'}
       ${newbies.length ? `<div class="sec-t"><h2>Without access</h2></div><div class="list">${newbies.map(r => `<button class="item" data-act="client:${r.id}"><span class="tick">${LOCK_ICON.replace('width="26" height="26"', 'width="14" height="14"')}</span><span class="grow"><b>${esc(r.p.full_name)}</b><small>${r.status === 'applicant' ? 'New sign-up' : 'Access off'}</small></span><span class="chev"></span></button>`).join('')}</div>` : ''}
@@ -740,7 +894,7 @@ const COACH = {
         <button class="btn" type="submit">Add session</button></form></details>
       ${shown.length ? shown.map(sl => { const w = slotWhen(sl); const list = bks.filter(b => b.slot_id === sl.id && b.status !== 'cancelled'); return `<div class="card"><div class="slot"><div class="when"><span>${esc(w.mon)}</span><b>${w.day}</b><span>${esc(w.time)}</span></div><div><div class="sp"><h3>${esc(sl.title)}</h3><span class="badge ${sl.is_open ? 'go' : ''}">${sl.is_open ? 'open' : 'closed'}</span></div><p class="muted">${esc(w.wd)} · ${sl.duration_min} min · ${money(sl.price_cents)} · ${list.length}/${sl.capacity} booked${sl.location ? ' · ' + esc(sl.location) : ''}</p>
         <div class="row" style="gap:12px;margin-top:6px"><button class="btn link" data-act="slotopen:${sl.id}:${sl.is_open ? 0 : 1}">${sl.is_open ? 'Close bookings' : 'Open bookings'}</button><button class="btn link" style="color:var(--bad)" data-act="delslot:${sl.id}">Delete</button></div></div></div>
-        ${list.map(b => { const r = who(b.client_id); const locked = !hasAccess(r); return `<div class="bk"><span class="grow"><b>${esc(r?.p.full_name || 'Client')}</b><br><small class="muted">Ref ${esc(b.reference)}</small></span><span class="badge ${b.status === 'confirmed' ? 'go' : b.status === 'pending_payment' ? 'warn' : ''}">${b.status === 'pending_payment' ? 'awaiting EFT' : esc(b.status)}</span>${b.status === 'pending_payment' ? `<button class="btn sm" data-act="bpaid:${b.id}">Payment received</button><button class="btn link" style="color:var(--bad)" data-act="bcancel:${b.id}">Cancel</button>` : ''}${b.status === 'confirmed' && locked ? `<button class="btn sm" data-act="access:${b.client_id}:1">Switch on access</button>` : ''}${b.status === 'confirmed' && !locked && new Date(sl.starts_at) < Date.now() ? `<button class="btn link" data-act="bdone:${b.id}">Mark completed</button>` : ''}</div>`; }).join('')}</div>`; }).join('') : '<div class="empty">Add sessions here. Clients book them in the app and pay by EFT using their booking reference.</div>'}`;
+        ${list.map(b => { const r = who(b.client_id); const locked = !hasAccess(r); return `<div class="bk"><span class="grow"><b>${esc(r?.p.full_name || 'Client')}</b><br><small class="muted">Ref ${esc(b.reference)}</small></span><span class="badge ${b.status === 'confirmed' ? 'go' : b.status === 'pending_payment' ? (b.proof_path ? 'go' : 'warn') : ''}">${b.status === 'pending_payment' ? (b.proof_path ? 'slip uploaded' : 'awaiting EFT') : esc(b.status)}</span>${b.proof_path ? `<button class="btn ghost sm" data-act="slip:${b.id}">View slip</button>` : ''}${b.status === 'pending_payment' ? `<button class="btn sm" data-act="bpaid:${b.id}">Payment received</button><button class="btn link" style="color:var(--bad)" data-act="bcancel:${b.id}">Cancel</button>` : ''}${b.status === 'confirmed' && locked ? `<button class="btn sm" data-act="access:${b.client_id}:1">Switch on access</button>` : ''}${b.status === 'confirmed' && !locked && new Date(sl.starts_at) < Date.now() ? `<button class="btn link" data-act="bdone:${b.id}">Mark completed</button>` : ''}</div>`; }).join('')}</div>`; }).join('') : '<div class="empty">Add sessions here. Clients book them in the app and pay by EFT using their booking reference.</div>'}`;
     } else if (seg === 'announce') {
       const ann = await api.list('announcements', {}, { order: 'created_at', desc: true });
       body = `<div class="card"><h3>Send an announcement</h3><form class="f" data-form="announce" style="margin-top:10px"><label>Title<input name="title" required></label><label>Message<textarea name="body" required></textarea></label><button class="btn" type="submit">Post to all clients</button></form></div>
@@ -810,7 +964,7 @@ const VIEWS = {
     const doneCount = Object.values(d).filter(v => v && v.done).length;
     return shell(w.title, `<p class="lab">Week ${w.week} · Day ${w.day}</p>${w.notes ? `<p class="muted" style="margin:6px 0 12px;white-space:pre-wrap">${esc(w.notes)}</p>` : '<div style="height:10px"></div>'}
       ${blocks.join('') || '<div class="empty">No exercises in this workout yet.</div>'}
-      ${isCoach() || !items.length ? '' : `<div class="card"><h3>Finish workout</h3><form class="f" data-form="finish" data-id="${id}" style="margin-top:10px"><label>How hard was it overall? (1 easy – 10 max)<input type="range" name="session_rpe" min="1" max="10" value="7"><span class="rng"><span>1</span><span>5</span><span>10</span></span></label><label>Notes for your coach<textarea name="notes" placeholder="How did it feel? Anything hurt?"></textarea></label><button class="btn" type="submit">Complete workout${doneCount ? ` (${doneCount} sets)` : ''}</button></form></div>`}`, { back: true });
+      ${isCoach() || !items.length ? '' : `<div class="card"><h3>Finish workout</h3><form class="f" data-form="finish" data-id="${id}" style="margin-top:10px"><label>How hard was it overall? (1 easy – 10 max)<input type="range" name="session_rpe" min="1" max="10" value="7"><span class="rng"><span>1</span><span>5</span><span>10</span></span></label><label>Notes for your coach<textarea name="notes" placeholder="How did it feel? Anything hurt?"></textarea></label><button class="btn" type="submit">Complete workout${doneCount ? ` (${doneCount} sets)` : ''}</button></form></div>`}`, { back: true, actions: '<button class="btn sm" style="width:auto;margin-left:auto" data-act="wtimer">Timer</button>' });
   },
   async logview({ id }) {
     const l = await api.one('workout_logs', { id }); if (!l) throw new Error('Not found');
@@ -931,6 +1085,17 @@ const A = {
   install() { return INST.go(); },
   insthide() { INST.hide(); },
   instshow() { store.del('forged-inst-hide'); INST.go(); },
+  async slip(id) {
+    const b = await api.one('bookings', { id }); if (!b?.proof_path) return toast('No slip uploaded');
+    const url = await api.fileUrl('payment-proofs', b.proof_path);
+    if (!url) return toast('Could not open the slip');
+    const pdf = /\.pdf$/i.test(b.proof_path);
+    const el = document.createElement('div'); el.className = 'isheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+    el.innerHTML = `<div class="slipv"><h2>Proof of payment</h2><p class="muted" style="margin-bottom:12px">Ref ${esc(b.reference)} · sent ${esc(fmtDate(b.proof_uploaded_at))}. Check it against your bank statement before confirming.</p>${pdf ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Open PDF</a>` : `<img src="${esc(url)}" alt="Proof of payment">`}<div style="display:flex;gap:10px;margin-top:14px">${b.status === 'pending_payment' ? `<button class="btn" data-close data-act="bpaid:${b.id}">Payment received</button>` : ''}<button class="btn ghost" data-close>Close</button></div></div>`;
+    el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) setTimeout(() => el.remove(), 0); });
+    document.body.appendChild(el);
+  },
+  wtimer() { WT.open(); },
   more(k) { S.seg.more = k; if (S.tab !== 'more' || S.view) { S.tab = 'more'; S.view = null; S.stack = []; } render(); },
   bweek(w) { S.seg.bweek = +w; S.keepScroll = true; render(); },
   cseg(id, k) { S.seg.client = k; S.view = { name: 'client', id }; S.keepScroll = true; render(); },
@@ -1157,6 +1322,20 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.dataset.proof && t.files && t.files[0]) {
+    const file = t.files[0];
+    if (!/^image\/|application\/pdf/.test(file.type || '')) { toast('Please choose a photo, screenshot or PDF'); t.value = ''; return; }
+    if (file.size > 5 * 1024 * 1024) { toast('That file is over 5 MB. Try a screenshot instead.'); t.value = ''; return; }
+    const lab = t.closest('label')?.querySelector('span'); if (lab) lab.textContent = 'Uploading…';
+    try {
+      const ext = (file.type === 'application/pdf' ? 'pdf' : (file.name.split('.').pop() || 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
+      const path = `${S.me.id}/${t.dataset.proof}-${Date.now()}.${ext}`;
+      await api.upload('payment-proofs', path, file);
+      await api.update('bookings', t.dataset.proof, { proof_path: path, proof_uploaded_at: new Date().toISOString() });
+      toast('Proof of payment sent to your coach'); S.keepScroll = true; render();
+    } catch (err) { toast(err.message); if (lab) lab.textContent = 'Upload proof of payment'; }
+    return;
+  }
   if (t.dataset.status) { await api.update('clients', t.dataset.status, { status: t.value }); toast('Status updated'); }
   if (t.dataset.until) { await api.update('clients', t.dataset.until, { access_until: t.value || null }); toast(t.value ? 'Access ends after ' + fmtDate(t.value) : 'No end date'); S.keepScroll = true; render(); }
 });

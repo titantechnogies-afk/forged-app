@@ -4,8 +4,8 @@
 h1{font:800 italic 30px/1.05 system-ui;text-transform:uppercase;margin:0 0 8px}p{color:#9A9CA3}
 button{width:100%;background:#39FF14;color:#000;border:0;border-radius:12px;padding:18px;font:800 18px system-ui;text-transform:uppercase;margin:18px 0 10px;box-shadow:0 0 22px rgba(57,255,20,.35)}
 #ok{color:#39FF14;font-weight:700;min-height:24px}textarea{width:100%;height:220px;background:#141416;color:#9A9CA3;border:1px solid #2C2E33;border-radius:10px;padding:10px;font:12px monospace;box-sizing:border-box}</style></head>
-<body><h1>FORGED database setup</h1><p>Tap the button to copy the setup script, then paste it into the Supabase SQL Editor.</p>
-<button id="c" type="button">Copy setup script</button><p id="ok" role="status"></p>
+<body><h1>FORGED database setup</h1><p>Tap the button to copy the full setup script for a brand-new database, then paste it into the Supabase SQL Editor.</p>
+<button id="c" type="button">Copy script</button><p id="ok" role="status"></p>
 <p>If the button doesn't work, tap inside the box, Select All, then Copy.</p>
 <textarea id="t" readonly>-- =====================================================================
 -- FORGED HYBRID PERFORMANCE — Supabase database schema (v1)
@@ -756,11 +756,56 @@ create policy &quot;exercise media: staff upload&quot; on storage.objects for in
   with check (bucket_id = &#x27;exercise-media&#x27; and public.is_staff());
 create policy &quot;exercise media: staff delete&quot; on storage.objects for delete to authenticated
   using (bucket_id = &#x27;exercise-media&#x27; and public.is_staff());
+
+-- =====================================================================
+-- FORGED update 2: proof of payment uploads
+-- Safe to run more than once.
+-- =====================================================================
+alter table public.bookings add column if not exists proof_path text;
+alter table public.bookings add column if not exists proof_uploaded_at timestamptz;
+
+-- Clients may cancel a booking awaiting payment, or attach a payment slip to it.
+-- Nothing else about a booking can be changed by a client.
+create or replace function public.guard_booking() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if current_user in (&#x27;authenticated&#x27;,&#x27;anon&#x27;) and not public.is_staff() then
+    if tg_op = &#x27;INSERT&#x27; and (new.status &lt;&gt; &#x27;pending_payment&#x27; or new.proof_path is not null) then
+      raise exception &#x27;New bookings start as pending payment&#x27;;
+    end if;
+    if tg_op = &#x27;UPDATE&#x27; and (old.status &lt;&gt; &#x27;pending_payment&#x27;
+        or new.status not in (&#x27;pending_payment&#x27;,&#x27;cancelled&#x27;)
+        or new.slot_id &lt;&gt; old.slot_id or new.client_id &lt;&gt; old.client_id
+        or new.payment_id is distinct from old.payment_id or new.reference &lt;&gt; old.reference
+        or (new.proof_path is distinct from old.proof_path
+            and (new.proof_path is null or split_part(new.proof_path, &#x27;/&#x27;, 1) &lt;&gt; auth.uid()::text))) then
+      raise exception &#x27;You can only cancel a booking awaiting payment or attach your payment slip&#x27;;
+    end if;
+  end if;
+  return new;
+end $$;
+
+-- Private bucket: 5 MB per file, images and PDFs only.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (&#x27;payment-proofs&#x27;, &#x27;payment-proofs&#x27;, false, 5242880,
+        array[&#x27;image/jpeg&#x27;,&#x27;image/png&#x27;,&#x27;image/heic&#x27;,&#x27;image/heif&#x27;,&#x27;image/webp&#x27;,&#x27;application/pdf&#x27;])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists &quot;payment proofs: owner or coach reads&quot; on storage.objects;
+drop policy if exists &quot;payment proofs: owner uploads&quot; on storage.objects;
+drop policy if exists &quot;payment proofs: coach deletes&quot; on storage.objects;
+create policy &quot;payment proofs: owner or coach reads&quot; on storage.objects for select to authenticated
+  using (bucket_id = &#x27;payment-proofs&#x27; and public.can_see_client(((storage.foldername(name))[1])::uuid));
+create policy &quot;payment proofs: owner uploads&quot; on storage.objects for insert to authenticated
+  with check (bucket_id = &#x27;payment-proofs&#x27; and ((storage.foldername(name))[1])::uuid = auth.uid());
+create policy &quot;payment proofs: coach deletes&quot; on storage.objects for delete to authenticated
+  using (bucket_id = &#x27;payment-proofs&#x27; and public.is_staff());
 </textarea>
 <script>
 const t=document.getElementById('t'),ok=document.getElementById('ok');
 document.getElementById('c').onclick=async()=>{
-  try{await navigator.clipboard.writeText(t.value);ok.textContent='Copied! ('+t.value.split('\n').length+' lines). Now go back to Supabase and paste.';return;}catch(e){}
+  try{await navigator.clipboard.writeText(t.value);ok.textContent='Copied! Now go back to Supabase and paste it into a new SQL query.';return;}catch(e){}
   t.focus();t.setSelectionRange(0,t.value.length);
   ok.textContent=document.execCommand('copy')?'Copied! Now go back to Supabase and paste.':'Select all the text in the box and copy it.';
 };

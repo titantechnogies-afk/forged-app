@@ -747,3 +747,48 @@ create policy "exercise media: staff upload" on storage.objects for insert to au
   with check (bucket_id = 'exercise-media' and public.is_staff());
 create policy "exercise media: staff delete" on storage.objects for delete to authenticated
   using (bucket_id = 'exercise-media' and public.is_staff());
+
+-- =====================================================================
+-- FORGED update 2: proof of payment uploads
+-- Safe to run more than once.
+-- =====================================================================
+alter table public.bookings add column if not exists proof_path text;
+alter table public.bookings add column if not exists proof_uploaded_at timestamptz;
+
+-- Clients may cancel a booking awaiting payment, or attach a payment slip to it.
+-- Nothing else about a booking can be changed by a client.
+create or replace function public.guard_booking() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if current_user in ('authenticated','anon') and not public.is_staff() then
+    if tg_op = 'INSERT' and (new.status <> 'pending_payment' or new.proof_path is not null) then
+      raise exception 'New bookings start as pending payment';
+    end if;
+    if tg_op = 'UPDATE' and (old.status <> 'pending_payment'
+        or new.status not in ('pending_payment','cancelled')
+        or new.slot_id <> old.slot_id or new.client_id <> old.client_id
+        or new.payment_id is distinct from old.payment_id or new.reference <> old.reference
+        or (new.proof_path is distinct from old.proof_path
+            and (new.proof_path is null or split_part(new.proof_path, '/', 1) <> auth.uid()::text))) then
+      raise exception 'You can only cancel a booking awaiting payment or attach your payment slip';
+    end if;
+  end if;
+  return new;
+end $$;
+
+-- Private bucket: 5 MB per file, images and PDFs only.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('payment-proofs', 'payment-proofs', false, 5242880,
+        array['image/jpeg','image/png','image/heic','image/heif','image/webp','application/pdf'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "payment proofs: owner or coach reads" on storage.objects;
+drop policy if exists "payment proofs: owner uploads" on storage.objects;
+drop policy if exists "payment proofs: coach deletes" on storage.objects;
+create policy "payment proofs: owner or coach reads" on storage.objects for select to authenticated
+  using (bucket_id = 'payment-proofs' and public.can_see_client(((storage.foldername(name))[1])::uuid));
+create policy "payment proofs: owner uploads" on storage.objects for insert to authenticated
+  with check (bucket_id = 'payment-proofs' and ((storage.foldername(name))[1])::uuid = auth.uid());
+create policy "payment proofs: coach deletes" on storage.objects for delete to authenticated
+  using (bucket_id = 'payment-proofs' and public.is_staff());
