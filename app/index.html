@@ -160,6 +160,8 @@ pre.data{white-space:pre-wrap;font-size:12px;background:var(--s2);padding:10px;b
 // browser only (for testing and demos).
 // =====================================================================
 const CONFIG = { supabaseUrl: '', supabaseAnonKey: '' };
+// Only this email gets the coach account in on-device mode. Everyone else signs up as a client.
+const COACH_EMAIL = 'rich@forgedhybridperformance.com';
 const LIVE = !!CONFIG.supabaseUrl;
 
 // ---------- helpers ----------
@@ -256,7 +258,7 @@ function localApi() {
       if (db.users.some(u => u.email === email)) throw new Error('An account with this email already exists.');
       const id = uid();
       db.users.push({ id, email, hash: await sha(password) });
-      const first = db.profiles.length === 0;
+      const first = email === COACH_EMAIL && !db.profiles.some(p => p.role === 'admin' || p.role === 'coach');
       db.profiles.push({ id, role: first ? 'admin' : 'client', full_name, email, created_at: new Date().toISOString() });
       if (!first) { db.clients.push({ id, coach_id: null, status: 'applicant', access_active: false, equipment: [], created_at: new Date().toISOString() }); }
       save(); store.set('forged-session', id); return { id };
@@ -436,7 +438,7 @@ function authView() {
     <p class="muted" id="autherr" role="alert" style="color:var(--bad)"></p>
     <button class="btn" type="submit">${mode === 'signup' ? 'Start your transformation' : 'Sign in'}</button>
    </form>
-   ${LIVE ? '' : '<p class="demo">On-device mode: accounts and data are saved in this browser only until the FORGED database is connected. The first account created here becomes the coach (admin) account.</p>'}
+   ${LIVE ? '' : '<p class="demo">On-device mode: accounts and data are saved in this browser only until the FORGED database is connected. Everyone who signs up here gets a client account.</p>'}
   </div>`;
 }
 
