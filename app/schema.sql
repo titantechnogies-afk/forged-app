@@ -53,8 +53,13 @@ $$;
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, email, full_name)
-  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'full_name', ''));
+  -- Richard's email gets the coach (admin) account; everyone else is a client.
+  -- Safe because Supabase only lets an account sign in after its email is confirmed.
+  insert into public.profiles (id, email, full_name, role)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'full_name', ''),
+          case when lower(new.email) = 'rich@forgedhybridperformance.com'
+                and not exists (select 1 from public.profiles where role in ('coach','admin'))
+               then 'admin'::public.app_role else 'client'::public.app_role end);
   return new;
 end $$;
 

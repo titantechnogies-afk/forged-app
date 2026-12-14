@@ -1,0 +1,767 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>FORGED database setup</title>
+<style>body{margin:0;background:#0A0A0B;color:#F5F5F2;font:16px/1.5 system-ui,sans-serif;padding:24px 20px 60px}
+h1{font:800 italic 30px/1.05 system-ui;text-transform:uppercase;margin:0 0 8px}p{color:#9A9CA3}
+button{width:100%;background:#39FF14;color:#000;border:0;border-radius:12px;padding:18px;font:800 18px system-ui;text-transform:uppercase;margin:18px 0 10px;box-shadow:0 0 22px rgba(57,255,20,.35)}
+#ok{color:#39FF14;font-weight:700;min-height:24px}textarea{width:100%;height:220px;background:#141416;color:#9A9CA3;border:1px solid #2C2E33;border-radius:10px;padding:10px;font:12px monospace;box-sizing:border-box}</style></head>
+<body><h1>FORGED database setup</h1><p>Tap the button to copy the setup script, then paste it into the Supabase SQL Editor.</p>
+<button id="c" type="button">Copy setup script</button><p id="ok" role="status"></p>
+<p>If the button doesn't work, tap inside the box, Select All, then Copy.</p>
+<textarea id="t" readonly>-- =====================================================================
+-- FORGED HYBRID PERFORMANCE — Supabase database schema (v1)
+-- Paste into Supabase Dashboard &gt; SQL Editor and run once on a new project.
+-- Covers: roles, client profiles, packages &amp; payments, enquiries,
+-- exercise library, programmes, workout logging, nutrition, progress,
+-- check-ins, messaging, announcements, testimonials, storage rules.
+-- Every table has row-level security (RLS). Clients only ever see their own
+-- rows; coaches see their own clients; admins see everything.
+-- =====================================================================
+
+create extension if not exists pgcrypto;
+
+-- ---------- Enums ----------------------------------------------------
+create type public.app_role        as enum (&#x27;client&#x27;, &#x27;coach&#x27;, &#x27;admin&#x27;);
+create type public.client_status   as enum (&#x27;applicant&#x27;, &#x27;active&#x27;, &#x27;paused&#x27;, &#x27;archived&#x27;);
+create type public.exercise_cat    as enum (&#x27;chest&#x27;,&#x27;back&#x27;,&#x27;shoulders&#x27;,&#x27;arms&#x27;,&#x27;legs&#x27;,&#x27;core&#x27;,&#x27;full_body&#x27;,
+                                            &#x27;conditioning&#x27;,&#x27;cardio&#x27;,&#x27;mobility&#x27;,&#x27;functional&#x27;,&#x27;hybrid&#x27;);
+create type public.difficulty      as enum (&#x27;beginner&#x27;,&#x27;intermediate&#x27;,&#x27;advanced&#x27;);
+create type public.programme_status as enum (&#x27;draft&#x27;,&#x27;active&#x27;,&#x27;completed&#x27;,&#x27;archived&#x27;);
+create type public.sub_status      as enum (&#x27;pending&#x27;,&#x27;active&#x27;,&#x27;past_due&#x27;,&#x27;cancelled&#x27;,&#x27;expired&#x27;);
+create type public.pay_method      as enum (&#x27;payfast&#x27;,&#x27;snapscan&#x27;,&#x27;eft&#x27;,&#x27;cash&#x27;,&#x27;other&#x27;);
+create type public.pay_status      as enum (&#x27;pending&#x27;,&#x27;paid&#x27;,&#x27;failed&#x27;,&#x27;refunded&#x27;);
+create type public.enquiry_status  as enum (&#x27;new&#x27;,&#x27;contacted&#x27;,&#x27;converted&#x27;,&#x27;declined&#x27;);
+
+-- ---------- Profiles (one per login) ----------------------------------
+create table public.profiles (
+  id          uuid primary key references auth.users(id) on delete cascade,
+  role        public.app_role not null default &#x27;client&#x27;,
+  full_name   text not null default &#x27;&#x27;,
+  email       text,
+  phone       text,
+  avatar_path text,
+  created_at  timestamptz not null default now()
+);
+
+-- Helper functions (security definer so policies don&#x27;t recurse) --------
+create or replace function public.my_role() returns public.app_role
+language sql stable security definer set search_path = public as $$
+  select role from public.profiles where id = auth.uid()
+$$;
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select role = &#x27;admin&#x27; from public.profiles where id = auth.uid()), false)
+$$;
+
+create or replace function public.is_staff() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select role in (&#x27;coach&#x27;,&#x27;admin&#x27;) from public.profiles where id = auth.uid()), false)
+$$;
+
+-- Auto-create a profile row when someone signs up. New users are always clients.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  -- Richard&#x27;s email gets the coach (admin) account; everyone else is a client.
+  -- Safe because Supabase only lets an account sign in after its email is confirmed.
+  insert into public.profiles (id, email, full_name, role)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data-&gt;&gt;&#x27;full_name&#x27;, &#x27;&#x27;),
+          case when lower(new.email) = &#x27;rich@forgedhybridperformance.com&#x27;
+                and not exists (select 1 from public.profiles where role in (&#x27;coach&#x27;,&#x27;admin&#x27;))
+               then &#x27;admin&#x27;::public.app_role else &#x27;client&#x27;::public.app_role end);
+  return new;
+end $$;
+
+create trigger on_auth_user_created
+  after insert on auth.users for each row execute function public.handle_new_user();
+
+-- Nobody can promote themselves: only admins may change a role.
+-- Runs as the caller (security invoker), so the SQL editor / service role can set the first admin.
+create or replace function public.guard_role_change() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.role is distinct from old.role
+     and current_user in (&#x27;authenticated&#x27;,&#x27;anon&#x27;) and not public.is_admin() then
+    raise exception &#x27;Only an admin can change roles&#x27;;
+  end if;
+  return new;
+end $$;
+
+create trigger profiles_guard_role
+  before update on public.profiles for each row execute function public.guard_role_change();
+
+-- ---------- Client details (fitness profile) -------------------------
+create table public.clients (
+  id                   uuid primary key references public.profiles(id) on delete cascade,
+  coach_id             uuid references public.profiles(id) on delete set null,
+  status               public.client_status not null default &#x27;applicant&#x27;,
+  date_of_birth        date,
+  height_cm            numeric(5,1),
+  start_weight_kg      numeric(5,1),
+  experience           text,
+  goals                text,
+  availability         text,
+  equipment            text[] not null default &#x27;{}&#x27;,
+  limitations          text,          -- injuries / health considerations (special personal info under POPIA)
+  start_measurements   jsonb not null default &#x27;{}&#x27;,
+  popia_consent_at     timestamptz,   -- when the client consented to processing
+  health_consent_at    timestamptz,   -- separate consent for health information
+  access_active        boolean not null default false,  -- coach switches on after payment
+  access_until         date,                            -- optional end date for access
+  created_at           timestamptz not null default now()
+);
+
+create or replace function public.coaches_client(cid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin()
+      or exists (select 1 from public.clients c where c.id = cid and c.coach_id = auth.uid())
+$$;
+
+-- Can the current user see this client&#x27;s data? (the client, their coach, or an admin)
+create or replace function public.can_see_client(cid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select auth.uid() = cid or public.coaches_client(cid)
+$$;
+
+-- Clients may edit their own profile, but not who coaches them or their status.
+create or replace function public.guard_client_fields() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if current_user in (&#x27;authenticated&#x27;,&#x27;anon&#x27;) and not public.is_staff() and (new.coach_id is distinct from old.coach_id
+                                or new.status is distinct from old.status
+                                or new.access_active is distinct from old.access_active
+                                or new.access_until is distinct from old.access_until) then
+    raise exception &#x27;Only staff can change coach, status or access&#x27;;
+  end if;
+  return new;
+end $$;
+
+create trigger clients_guard
+  before update on public.clients for each row execute function public.guard_client_fields();
+
+create or replace function public.guard_client_insert() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if current_user in (&#x27;authenticated&#x27;,&#x27;anon&#x27;) and not public.is_staff() then
+    new.access_active := false; new.access_until := null; new.status := &#x27;applicant&#x27;; new.coach_id := null;
+  end if;
+  return new;
+end $$;
+
+create trigger clients_guard_insert
+  before insert on public.clients for each row execute function public.guard_client_insert();
+
+-- Does the signed-in client currently have app access?
+create or replace function public.has_access() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.clients c where c.id = auth.uid() and c.access_active
+                 and (c.access_until is null or c.access_until &gt;= current_date))
+$$;
+
+-- ---------- Packages, subscriptions, payments ------------------------
+create table public.packages (
+  id             uuid primary key default gen_random_uuid(),
+  name           text not null,
+  slug           text unique not null,
+  description    text not null default &#x27;&#x27;,
+  price_cents    integer not null check (price_cents &gt;= 0),   -- ZAR cents
+  billing_period text not null default &#x27;monthly&#x27; check (billing_period in (&#x27;once&#x27;,&#x27;weekly&#x27;,&#x27;monthly&#x27;,&#x27;quarterly&#x27;)),
+  duration_weeks integer,
+  included       text[] not null default &#x27;{}&#x27;,
+  client_limit   integer,
+  is_active      boolean not null default true,
+  sort_order     integer not null default 0,
+  created_at     timestamptz not null default now()
+);
+
+create table public.subscriptions (
+  id                uuid primary key default gen_random_uuid(),
+  client_id         uuid not null references public.clients(id) on delete cascade,
+  package_id        uuid not null references public.packages(id),
+  status            public.sub_status not null default &#x27;pending&#x27;,
+  starts_on         date,
+  ends_on           date,
+  next_billing_on   date,
+  payfast_token     text,              -- recurring-billing token from PayFast (never card numbers)
+  created_at        timestamptz not null default now()
+);
+
+create table public.payments (
+  id               uuid primary key default gen_random_uuid(),
+  client_id        uuid not null references public.clients(id) on delete cascade,
+  subscription_id  uuid references public.subscriptions(id) on delete set null,
+  amount_cents     integer not null check (amount_cents &gt;= 0),
+  method           public.pay_method not null,
+  status           public.pay_status not null default &#x27;pending&#x27;,
+  reference        text,               -- PayFast pf_payment_id or EFT reference
+  paid_at          timestamptz,
+  recorded_by      uuid references public.profiles(id),
+  notes            text,
+  created_at       timestamptz not null default now()
+);
+
+-- ---------- Enquiries / coaching applications (public form) ----------
+create table public.enquiries (
+  id          uuid primary key default gen_random_uuid(),
+  full_name   text not null check (length(full_name) between 2 and 120),
+  email       text not null check (email ~* &#x27;^[^@\s]+@[^@\s]+\.[^@\s]+$&#x27;),
+  phone       text,
+  goal        text,
+  package_interest text,
+  message     text check (length(message) &lt;= 4000),
+  popia_consent boolean not null check (popia_consent),
+  status      public.enquiry_status not null default &#x27;new&#x27;,
+  created_at  timestamptz not null default now()
+);
+
+-- ---------- Exercise library -----------------------------------------
+create table public.exercises (
+  id            uuid primary key default gen_random_uuid(),
+  name          text not null,
+  category      public.exercise_cat not null,
+  muscle_groups text[] not null default &#x27;{}&#x27;,
+  equipment     text[] not null default &#x27;{}&#x27;,
+  instructions  text not null default &#x27;&#x27;,
+  default_sets  integer,
+  default_reps  text,                   -- &quot;8-12&quot;, &quot;30s&quot;, &quot;AMRAP&quot;
+  video_url     text,                   -- YouTube/Vimeo link (unlisted is fine)
+  image_path    text,
+  difficulty    public.difficulty not null default &#x27;beginner&#x27;,
+  created_by    uuid references public.profiles(id),
+  created_at    timestamptz not null default now(),
+  unique (name)
+);
+
+-- ---------- Programmes ------------------------------------------------
+create table public.programmes (
+  id           uuid primary key default gen_random_uuid(),
+  coach_id     uuid not null references public.profiles(id),
+  client_id    uuid references public.clients(id) on delete cascade,  -- null = reusable template
+  name         text not null,
+  goal         text,
+  is_template  boolean not null default false,
+  status       public.programme_status not null default &#x27;draft&#x27;,
+  starts_on    date,
+  weeks        integer not null default 4 check (weeks between 1 and 52),
+  notes        text,
+  created_at   timestamptz not null default now(),
+  check (is_template or client_id is not null)
+);
+
+create table public.workouts (
+  id            uuid primary key default gen_random_uuid(),
+  programme_id  uuid not null references public.programmes(id) on delete cascade,
+  week          integer not null check (week &gt;= 1),
+  day           integer not null check (day between 1 and 7),
+  title         text not null,
+  notes         text,
+  unique (programme_id, week, day)
+);
+
+create table public.workout_exercises (
+  id               uuid primary key default gen_random_uuid(),
+  workout_id       uuid not null references public.workouts(id) on delete cascade,
+  exercise_id      uuid not null references public.exercises(id),
+  position         integer not null,
+  sets             integer,
+  reps             text,
+  load             text,                 -- &quot;60 kg&quot;, &quot;RPE 8&quot;, &quot;bodyweight&quot;
+  rest_seconds     integer,
+  intensity        text,
+  tempo            text,
+  progression_note text,
+  substitute_id    uuid references public.exercises(id)
+);
+
+-- Workout logging -----------------------------------------------------
+create table public.workout_logs (
+  id            uuid primary key default gen_random_uuid(),
+  client_id     uuid not null references public.clients(id) on delete cascade,
+  workout_id    uuid references public.workouts(id) on delete set null,
+  title         text,
+  completed_at  timestamptz not null default now(),
+  duration_min  integer,
+  session_rpe   integer check (session_rpe between 1 and 10),
+  notes         text
+);
+
+create table public.set_logs (
+  id               uuid primary key default gen_random_uuid(),
+  workout_log_id   uuid not null references public.workout_logs(id) on delete cascade,
+  exercise_id      uuid not null references public.exercises(id),
+  set_number       integer not null,
+  reps             integer,
+  load_kg          numeric(6,2),
+  seconds          integer,
+  distance_m       numeric(8,1)
+);
+
+-- ---------- Nutrition --------------------------------------------------
+create table public.nutrition_plans (
+  id          uuid primary key default gen_random_uuid(),
+  client_id   uuid not null references public.clients(id) on delete cascade,
+  coach_id    uuid references public.profiles(id),
+  calories    integer,
+  protein_g   integer,
+  carbs_g     integer,
+  fat_g       integer,
+  water_ml    integer,
+  guidance    text,          -- general coaching guidance, not medical or dietetic treatment
+  meal_plan   jsonb not null default &#x27;[]&#x27;,
+  meal_plan_text text,
+  is_active   boolean not null default true,
+  created_at  timestamptz not null default now()
+);
+
+create table public.nutrition_logs (
+  id          uuid primary key default gen_random_uuid(),
+  client_id   uuid not null references public.clients(id) on delete cascade,
+  log_date    date not null default current_date,
+  calories    integer,
+  protein_g   integer,
+  carbs_g     integer,
+  fat_g       integer,
+  water_ml    integer,
+  notes       text,
+  unique (client_id, log_date)
+);
+
+-- ---------- Progress -----------------------------------------------------
+create table public.body_metrics (
+  id            uuid primary key default gen_random_uuid(),
+  client_id     uuid not null references public.clients(id) on delete cascade,
+  measured_on   date not null default current_date,
+  weight_kg     numeric(5,1),
+  measurements  jsonb not null default &#x27;{}&#x27;,   -- {&quot;waist_cm&quot;:82,&quot;chest_cm&quot;:101,...}
+  unique (client_id, measured_on)
+);
+
+create table public.progress_photos (
+  id            uuid primary key default gen_random_uuid(),
+  client_id     uuid not null references public.clients(id) on delete cascade,
+  taken_on      date not null default current_date,
+  pose          text check (pose in (&#x27;front&#x27;,&#x27;side&#x27;,&#x27;back&#x27;,&#x27;other&#x27;)),
+  storage_path  text not null,                 -- progress-photos/{client_id}/...
+  created_at    timestamptz not null default now()
+);
+
+create table public.milestones (
+  id          uuid primary key default gen_random_uuid(),
+  client_id   uuid not null references public.clients(id) on delete cascade,
+  title       text not null,
+  achieved_on date not null default current_date,
+  kind        text not null default &#x27;custom&#x27;,   -- &#x27;pr&#x27;,&#x27;streak&#x27;,&#x27;weight&#x27;,&#x27;custom&#x27;
+  created_at  timestamptz not null default now()
+);
+
+-- ---------- Weekly check-ins -------------------------------------------
+create table public.check_ins (
+  id                     uuid primary key default gen_random_uuid(),
+  client_id              uuid not null references public.clients(id) on delete cascade,
+  week_of                date not null,
+  weight_kg              numeric(5,1),
+  energy                 integer check (energy between 1 and 10),
+  training_consistency   integer check (training_consistency between 1 and 10),
+  nutrition_consistency  integer check (nutrition_consistency between 1 and 10),
+  challenges             text,
+  questions              text,
+  feedback               text,
+  photo_paths            text[] not null default &#x27;{}&#x27;,
+  coach_response         text,
+  reviewed_at            timestamptz,
+  reviewed_by            uuid references public.profiles(id),
+  created_at             timestamptz not null default now(),
+  unique (client_id, week_of)
+);
+
+-- Clients submit check-ins; only staff can write the review fields.
+create or replace function public.guard_checkin_review() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if current_user in (&#x27;authenticated&#x27;,&#x27;anon&#x27;) and not public.is_staff() and (
+       new.coach_response is distinct from old.coach_response
+    or new.reviewed_at   is distinct from old.reviewed_at
+    or new.reviewed_by   is distinct from old.reviewed_by) then
+    raise exception &#x27;Only staff can review check-ins&#x27;;
+  end if;
+  return new;
+end $$;
+
+create trigger check_ins_guard
+  before update on public.check_ins for each row execute function public.guard_checkin_review();
+
+-- ---------- Communication ------------------------------------------------
+create table public.messages (
+  id          uuid primary key default gen_random_uuid(),
+  client_id   uuid not null references public.clients(id) on delete cascade,  -- the thread
+  sender_id   uuid not null references public.profiles(id),
+  body        text not null check (length(body) between 1 and 4000),
+  read_at     timestamptz,
+  created_at  timestamptz not null default now()
+);
+
+create table public.announcements (
+  id          uuid primary key default gen_random_uuid(),
+  author_id   uuid not null references public.profiles(id),
+  title       text not null,
+  body        text not null,
+  published   boolean not null default true,
+  created_at  timestamptz not null default now()
+);
+
+-- ---------- Testimonials (only real, consented ones are ever public) ----
+create table public.testimonials (
+  id          uuid primary key default gen_random_uuid(),
+  client_id   uuid references public.clients(id) on delete set null,
+  display_name text not null,
+  quote       text not null,
+  result      text,
+  photo_path  text,
+  consent_at  timestamptz,           -- written consent to publish
+  published   boolean not null default false,
+  created_at  timestamptz not null default now(),
+  check (not published or consent_at is not null)
+);
+
+-- ---------- Session booking -------------------------------------------------
+create type public.booking_status as enum (&#x27;pending_payment&#x27;,&#x27;confirmed&#x27;,&#x27;cancelled&#x27;,&#x27;completed&#x27;);
+
+create table public.session_slots (
+  id            uuid primary key default gen_random_uuid(),
+  coach_id      uuid not null references public.profiles(id),
+  title         text not null,
+  starts_at     timestamptz not null,
+  duration_min  integer not null default 60 check (duration_min between 10 and 480),
+  location      text,
+  price_cents   integer not null default 0 check (price_cents &gt;= 0),
+  capacity      integer not null default 1 check (capacity between 1 and 100),
+  booked_count  integer not null default 0,   -- maintained by trigger; hides who booked
+  notes         text,
+  is_open       boolean not null default true,
+  created_at    timestamptz not null default now()
+);
+
+create table public.bookings (
+  id          uuid primary key default gen_random_uuid(),
+  slot_id     uuid not null references public.session_slots(id) on delete cascade,
+  client_id   uuid not null references public.clients(id) on delete cascade,
+  status      public.booking_status not null default &#x27;pending_payment&#x27;,
+  reference   text not null,
+  payment_id  uuid references public.payments(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  unique (slot_id, client_id)
+);
+
+-- Keep booked_count right and stop overbooking.
+create or replace function public.bookings_capacity() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare cap int; taken int;
+begin
+  if tg_op in (&#x27;INSERT&#x27;,&#x27;UPDATE&#x27;) and new.status &lt;&gt; &#x27;cancelled&#x27; then
+    select capacity into cap from public.session_slots where id = new.slot_id for update;
+    select count(*) into taken from public.bookings
+      where slot_id = new.slot_id and status &lt;&gt; &#x27;cancelled&#x27; and id &lt;&gt; new.id;
+    if taken &gt;= cap then raise exception &#x27;This session is full&#x27;; end if;
+  end if;
+  return new;
+end $$;
+
+create or replace function public.bookings_recount() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.session_slots s set booked_count =
+    (select count(*) from public.bookings b where b.slot_id = s.id and b.status &lt;&gt; &#x27;cancelled&#x27;)
+  where s.id in (coalesce(new.slot_id, old.slot_id), coalesce(old.slot_id, new.slot_id));
+  return null;
+end $$;
+
+-- Clients may only create pending bookings and only cancel them.
+create or replace function public.guard_booking() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if current_user in (&#x27;authenticated&#x27;,&#x27;anon&#x27;) and not public.is_staff() then
+    if tg_op = &#x27;INSERT&#x27; and new.status &lt;&gt; &#x27;pending_payment&#x27; then
+      raise exception &#x27;New bookings start as pending payment&#x27;;
+    end if;
+    if tg_op = &#x27;UPDATE&#x27; and (new.status &lt;&gt; &#x27;cancelled&#x27; or old.status &lt;&gt; &#x27;pending_payment&#x27;
+        or new.slot_id &lt;&gt; old.slot_id or new.client_id &lt;&gt; old.client_id
+        or new.payment_id is distinct from old.payment_id or new.reference &lt;&gt; old.reference) then
+      raise exception &#x27;You can only cancel a booking that is awaiting payment&#x27;;
+    end if;
+  end if;
+  return new;
+end $$;
+
+create trigger bookings_guard before insert or update on public.bookings
+  for each row execute function public.guard_booking();
+create trigger bookings_cap before insert or update on public.bookings
+  for each row execute function public.bookings_capacity();
+create trigger bookings_count after insert or update or delete on public.bookings
+  for each row execute function public.bookings_recount();
+
+-- ---------- Business settings (e.g. EFT payment instructions) -----------------
+create table public.settings (
+  id     uuid primary key default gen_random_uuid(),
+  key    text unique not null,
+  value  text not null default &#x27;&#x27;
+);
+
+-- ---------- Indexes --------------------------------------------------------
+create index on public.clients (coach_id);
+create index on public.programmes (client_id);
+create index on public.workouts (programme_id);
+create index on public.workout_exercises (workout_id);
+create index on public.workout_logs (client_id, completed_at desc);
+create index on public.set_logs (workout_log_id);
+create index on public.set_logs (exercise_id);
+create index on public.body_metrics (client_id, measured_on);
+create index on public.check_ins (client_id, week_of desc);
+create index on public.messages (client_id, created_at);
+create index on public.payments (client_id);
+create index on public.session_slots (starts_at);
+create index on public.bookings (client_id);
+create index on public.bookings (slot_id);
+
+-- ---------- Derived views (analytics) -------------------------------------
+-- Best set per client per exercise, with estimated 1-rep max (Epley).
+create view public.personal_records with (security_invoker = true) as
+select distinct on (wl.client_id, s.exercise_id)
+  wl.client_id, s.exercise_id, s.load_kg, s.reps,
+  round(s.load_kg * (1 + coalesce(s.reps,1) / 30.0), 1) as est_1rm_kg,
+  wl.completed_at
+from public.set_logs s
+join public.workout_logs wl on wl.id = s.workout_log_id
+where s.load_kg is not null
+order by wl.client_id, s.exercise_id, s.load_kg * (1 + coalesce(s.reps,1) / 30.0) desc, wl.completed_at;
+
+-- Workouts completed per ISO week (consistency).
+create view public.weekly_consistency with (security_invoker = true) as
+select client_id, date_trunc(&#x27;week&#x27;, completed_at)::date as week_of, count(*) as sessions
+from public.workout_logs
+group by client_id, date_trunc(&#x27;week&#x27;, completed_at);
+
+-- =====================================================================
+-- ROW-LEVEL SECURITY
+-- =====================================================================
+alter table public.profiles          enable row level security;
+alter table public.clients           enable row level security;
+alter table public.packages          enable row level security;
+alter table public.subscriptions     enable row level security;
+alter table public.payments          enable row level security;
+alter table public.enquiries         enable row level security;
+alter table public.exercises         enable row level security;
+alter table public.programmes        enable row level security;
+alter table public.workouts          enable row level security;
+alter table public.workout_exercises enable row level security;
+alter table public.workout_logs      enable row level security;
+alter table public.set_logs          enable row level security;
+alter table public.nutrition_plans   enable row level security;
+alter table public.nutrition_logs    enable row level security;
+alter table public.body_metrics      enable row level security;
+alter table public.progress_photos   enable row level security;
+alter table public.milestones        enable row level security;
+alter table public.check_ins         enable row level security;
+alter table public.messages          enable row level security;
+alter table public.announcements     enable row level security;
+alter table public.testimonials      enable row level security;
+alter table public.session_slots     enable row level security;
+alter table public.bookings          enable row level security;
+alter table public.settings          enable row level security;
+
+-- profiles
+create policy &quot;see own or coached profile&quot; on public.profiles for select to authenticated
+  using (id = auth.uid() or public.coaches_client(id) or public.is_admin()
+         or (public.is_staff() and role in (&#x27;coach&#x27;,&#x27;admin&#x27;)));
+create policy &quot;update own profile&quot; on public.profiles for update to authenticated
+  using (id = auth.uid() or public.is_admin()) with check (id = auth.uid() or public.is_admin());
+
+-- clients
+create policy &quot;client reads own, coach reads theirs&quot; on public.clients for select to authenticated
+  using (public.can_see_client(id));
+create policy &quot;client creates own record&quot; on public.clients for insert to authenticated
+  with check (id = auth.uid() or public.is_staff());
+create policy &quot;client or coach updates&quot; on public.clients for update to authenticated
+  using (public.can_see_client(id)) with check (public.can_see_client(id));
+create policy &quot;admin deletes clients&quot; on public.clients for delete to authenticated
+  using (public.is_admin());
+
+-- packages: public can read active packages; staff manage
+create policy &quot;anyone reads active packages&quot; on public.packages for select to anon, authenticated
+  using (is_active or public.is_staff());
+create policy &quot;staff manage packages&quot; on public.packages for all to authenticated
+  using (public.is_staff()) with check (public.is_staff());
+
+-- subscriptions &amp; payments: client reads own; staff manage
+create policy &quot;read own subscriptions&quot; on public.subscriptions for select to authenticated
+  using (public.can_see_client(client_id));
+create policy &quot;staff manage subscriptions&quot; on public.subscriptions for all to authenticated
+  using (public.coaches_client(client_id)) with check (public.coaches_client(client_id));
+
+create policy &quot;read own payments&quot; on public.payments for select to authenticated
+  using (public.can_see_client(client_id));
+create policy &quot;staff manage payments&quot; on public.payments for all to authenticated
+  using (public.coaches_client(client_id)) with check (public.coaches_client(client_id));
+
+-- enquiries: anyone may submit; only staff read/manage
+create policy &quot;public submits enquiry&quot; on public.enquiries for insert to anon, authenticated
+  with check (status = &#x27;new&#x27;);
+create policy &quot;staff read enquiries&quot; on public.enquiries for select to authenticated
+  using (public.is_staff());
+create policy &quot;staff update enquiries&quot; on public.enquiries for update to authenticated
+  using (public.is_staff()) with check (public.is_staff());
+create policy &quot;admin deletes enquiries&quot; on public.enquiries for delete to authenticated
+  using (public.is_admin());
+
+-- exercises: all signed-in users read; staff manage
+create policy &quot;signed-in read exercises&quot; on public.exercises for select to authenticated using (true);
+create policy &quot;staff manage exercises&quot; on public.exercises for all to authenticated
+  using (public.is_staff()) with check (public.is_staff());
+
+-- programmes: client reads own active ones; coach manages own; admin all
+create policy &quot;read programmes&quot; on public.programmes for select to authenticated
+  using ( (client_id = auth.uid() and status in (&#x27;active&#x27;,&#x27;completed&#x27;) and public.has_access())
+          or coach_id = auth.uid() or public.is_admin()
+          or (is_template and public.is_staff()) );
+create policy &quot;coach manages programmes&quot; on public.programmes for all to authenticated
+  using (public.is_staff() and (coach_id = auth.uid() or public.is_admin()))
+  with check (public.is_staff() and (coach_id = auth.uid() or public.is_admin())
+              and (client_id is null or public.coaches_client(client_id)));
+
+create or replace function public.can_see_programme(pid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.programmes p where p.id = pid and (
+      (p.client_id = auth.uid() and p.status in (&#x27;active&#x27;,&#x27;completed&#x27;) and public.has_access())
+      or p.coach_id = auth.uid() or public.is_admin()
+      or (p.is_template and public.is_staff())))
+$$;
+create or replace function public.can_edit_programme(pid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.programmes p where p.id = pid
+      and public.is_staff() and (p.coach_id = auth.uid() or public.is_admin()))
+$$;
+
+create policy &quot;read workouts&quot; on public.workouts for select to authenticated
+  using (public.can_see_programme(programme_id));
+create policy &quot;edit workouts&quot; on public.workouts for all to authenticated
+  using (public.can_edit_programme(programme_id)) with check (public.can_edit_programme(programme_id));
+
+create policy &quot;read workout exercises&quot; on public.workout_exercises for select to authenticated
+  using (exists (select 1 from public.workouts w where w.id = workout_id and public.can_see_programme(w.programme_id)));
+create policy &quot;edit workout exercises&quot; on public.workout_exercises for all to authenticated
+  using (exists (select 1 from public.workouts w where w.id = workout_id and public.can_edit_programme(w.programme_id)))
+  with check (exists (select 1 from public.workouts w where w.id = workout_id and public.can_edit_programme(w.programme_id)));
+
+-- Generic &quot;client-owned data&quot; pattern: the client writes their own rows,
+-- their coach (and admin) can read and help correct them.
+create policy &quot;own workout logs&quot; on public.workout_logs for all to authenticated
+  using (public.can_see_client(client_id)) with check (public.can_see_client(client_id));
+
+create policy &quot;own set logs&quot; on public.set_logs for all to authenticated
+  using (exists (select 1 from public.workout_logs l where l.id = workout_log_id and public.can_see_client(l.client_id)))
+  with check (exists (select 1 from public.workout_logs l where l.id = workout_log_id and public.can_see_client(l.client_id)));
+
+create policy &quot;read nutrition plan&quot; on public.nutrition_plans for select to authenticated
+  using (public.coaches_client(client_id) or (client_id = auth.uid() and public.has_access()));
+create policy &quot;coach manages nutrition plan&quot; on public.nutrition_plans for all to authenticated
+  using (public.coaches_client(client_id)) with check (public.coaches_client(client_id));
+
+create policy &quot;own nutrition logs&quot;   on public.nutrition_logs  for all to authenticated
+  using (public.can_see_client(client_id)) with check (public.can_see_client(client_id));
+create policy &quot;own body metrics&quot;     on public.body_metrics    for all to authenticated
+  using (public.can_see_client(client_id)) with check (public.can_see_client(client_id));
+create policy &quot;own progress photos&quot;  on public.progress_photos for all to authenticated
+  using (public.can_see_client(client_id)) with check (public.can_see_client(client_id));
+create policy &quot;own milestones&quot;       on public.milestones      for all to authenticated
+  using (public.can_see_client(client_id)) with check (public.can_see_client(client_id));
+
+create policy &quot;check-ins&quot; on public.check_ins for all to authenticated
+  using (public.can_see_client(client_id)) with check (public.can_see_client(client_id));
+
+-- messages: only the client and their coach/admin; you can only send as yourself
+create policy &quot;read thread&quot; on public.messages for select to authenticated
+  using (public.can_see_client(client_id));
+create policy &quot;send message&quot; on public.messages for insert to authenticated
+  with check (sender_id = auth.uid() and public.can_see_client(client_id));
+create policy &quot;mark read&quot; on public.messages for update to authenticated
+  using (public.can_see_client(client_id)) with check (public.can_see_client(client_id));
+
+-- announcements: all signed-in users read published; staff manage
+create policy &quot;read announcements&quot; on public.announcements for select to authenticated
+  using (published or public.is_staff());
+create policy &quot;staff manage announcements&quot; on public.announcements for all to authenticated
+  using (public.is_staff()) with check (public.is_staff() and author_id = auth.uid());
+
+-- testimonials: public sees published (consented) only; staff manage
+create policy &quot;public reads published testimonials&quot; on public.testimonials for select to anon, authenticated
+  using (published or public.is_staff());
+create policy &quot;staff manage testimonials&quot; on public.testimonials for all to authenticated
+  using (public.is_staff()) with check (public.is_staff());
+
+-- session slots: signed-in users see open slots; staff manage their own
+create policy &quot;read open slots&quot; on public.session_slots for select to authenticated
+  using (is_open or public.is_staff());
+create policy &quot;staff manage slots&quot; on public.session_slots for all to authenticated
+  using (public.is_staff() and (coach_id = auth.uid() or public.is_admin()))
+  with check (public.is_staff() and (coach_id = auth.uid() or public.is_admin()));
+
+-- bookings: a client sees and creates only their own; their coach manages them
+create policy &quot;read own bookings&quot; on public.bookings for select to authenticated
+  using (public.can_see_client(client_id));
+create policy &quot;client books&quot; on public.bookings for insert to authenticated
+  with check ((client_id = auth.uid() and exists (select 1 from public.session_slots s where s.id = slot_id and s.is_open))
+              or public.coaches_client(client_id));
+create policy &quot;client cancels, coach manages&quot; on public.bookings for update to authenticated
+  using (public.can_see_client(client_id)) with check (public.can_see_client(client_id));
+create policy &quot;coach deletes bookings&quot; on public.bookings for delete to authenticated
+  using (public.coaches_client(client_id));
+
+-- settings: everyone signed in can read (payment instructions); staff edit
+create policy &quot;read settings&quot; on public.settings for select to authenticated using (true);
+create policy &quot;staff manage settings&quot; on public.settings for all to authenticated
+  using (public.is_staff()) with check (public.is_staff());
+
+-- =====================================================================
+-- GRANTS — required for Data API access on Supabase projects created
+-- after 30 May 2026. RLS above still decides which rows are visible.
+-- =====================================================================
+grant usage on schema public to anon, authenticated;
+grant select on public.packages, public.testimonials to anon;
+grant insert on public.enquiries to anon;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+revoke execute on function public.handle_new_user() from authenticated, anon, public;
+
+-- =====================================================================
+-- STORAGE — private buckets. Files live under {client_id}/filename.
+-- =====================================================================
+insert into storage.buckets (id, name, public)
+values (&#x27;progress-photos&#x27;, &#x27;progress-photos&#x27;, false),
+       (&#x27;avatars&#x27;, &#x27;avatars&#x27;, false),
+       (&#x27;exercise-media&#x27;, &#x27;exercise-media&#x27;, true)
+on conflict (id) do nothing;
+
+create policy &quot;client photos: owner or coach reads&quot; on storage.objects for select to authenticated
+  using (bucket_id in (&#x27;progress-photos&#x27;,&#x27;avatars&#x27;)
+         and public.can_see_client(((storage.foldername(name))[1])::uuid));
+create policy &quot;client photos: owner uploads&quot; on storage.objects for insert to authenticated
+  with check (bucket_id in (&#x27;progress-photos&#x27;,&#x27;avatars&#x27;)
+              and ((storage.foldername(name))[1])::uuid = auth.uid());
+create policy &quot;client photos: owner or coach deletes&quot; on storage.objects for delete to authenticated
+  using (bucket_id in (&#x27;progress-photos&#x27;,&#x27;avatars&#x27;)
+         and public.can_see_client(((storage.foldername(name))[1])::uuid));
+create policy &quot;exercise media: staff upload&quot; on storage.objects for insert to authenticated
+  with check (bucket_id = &#x27;exercise-media&#x27; and public.is_staff());
+create policy &quot;exercise media: staff delete&quot; on storage.objects for delete to authenticated
+  using (bucket_id = &#x27;exercise-media&#x27; and public.is_staff());
+</textarea>
+<script>
+const t=document.getElementById('t'),ok=document.getElementById('ok');
+document.getElementById('c').onclick=async()=>{
+  try{await navigator.clipboard.writeText(t.value);ok.textContent='Copied! ('+t.value.split('\n').length+' lines). Now go back to Supabase and paste.';return;}catch(e){}
+  t.focus();t.setSelectionRange(0,t.value.length);
+  ok.textContent=document.execCommand('copy')?'Copied! Now go back to Supabase and paste.':'Select all the text in the box and copy it.';
+};
+</script></body></html>
