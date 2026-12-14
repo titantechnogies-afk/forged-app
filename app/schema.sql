@@ -792,3 +792,74 @@ create policy "payment proofs: owner uploads" on storage.objects for insert to a
   with check (bucket_id = 'payment-proofs' and ((storage.foldername(name))[1])::uuid = auth.uid());
 create policy "payment proofs: coach deletes" on storage.objects for delete to authenticated
   using (bucket_id = 'payment-proofs' and public.is_staff());
+
+-- =====================================================================
+-- FORGED update 3: Team & school mode
+-- Squads, team sessions, attendance and fitness testing.
+-- Coach-managed rosters: players do not need accounts, which keeps
+-- school athletes' (often under-18) data minimal under POPIA.
+-- Only the coach (staff) can see or change any of it.
+-- Safe to run more than once.
+-- =====================================================================
+create table if not exists public.teams (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null check (length(name) between 1 and 80),
+  sport       text check (length(sport) <= 40),
+  notes       text check (length(notes) <= 2000),
+  archived    boolean not null default false,
+  created_by  uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create table if not exists public.team_members (
+  id               uuid primary key default gen_random_uuid(),
+  team_id          uuid not null references public.teams(id) on delete cascade,
+  full_name        text not null check (length(full_name) between 1 and 80),
+  position         text check (length(position) <= 40),
+  squad_number     int check (squad_number between 0 and 999),
+  consent_on_file  boolean not null default false,
+  notes            text check (length(notes) <= 2000),
+  active           boolean not null default true,
+  created_at       timestamptz not null default now()
+);
+create table if not exists public.team_sessions (
+  id          uuid primary key default gen_random_uuid(),
+  team_id     uuid not null references public.teams(id) on delete cascade,
+  held_on     date not null default current_date,
+  title       text not null check (length(title) between 1 and 80),
+  plan        text check (length(plan) <= 5000),
+  created_at  timestamptz not null default now()
+);
+create table if not exists public.team_attendance (
+  id          uuid primary key default gen_random_uuid(),
+  session_id  uuid not null references public.team_sessions(id) on delete cascade,
+  member_id   uuid not null references public.team_members(id) on delete cascade,
+  status      text not null check (status in ('present','absent','injured','excused')),
+  created_at  timestamptz not null default now(),
+  unique (session_id, member_id)
+);
+create table if not exists public.fitness_results (
+  id          uuid primary key default gen_random_uuid(),
+  team_id     uuid not null references public.teams(id) on delete cascade,
+  member_id   uuid not null references public.team_members(id) on delete cascade,
+  test_key    text not null check (test_key ~ '^[a-z0-9_]{1,40}$'),
+  value       numeric not null check (value >= 0 and value < 100000),
+  tested_on   date not null default current_date,
+  created_at  timestamptz not null default now()
+);
+create index if not exists team_members_team_idx on public.team_members (team_id);
+create index if not exists team_sessions_team_idx on public.team_sessions (team_id, held_on desc);
+create index if not exists team_attendance_session_idx on public.team_attendance (session_id);
+create index if not exists fitness_results_team_idx on public.fitness_results (team_id, test_key);
+create index if not exists fitness_results_member_idx on public.fitness_results (member_id);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['teams','team_members','team_sessions','team_attendance','fitness_results'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "coach only" on public.%I', t);
+    execute format('create policy "coach only" on public.%I for all to authenticated using (public.is_staff()) with check (public.is_staff())', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('revoke all on public.%I from anon', t);
+  end loop;
+end $$;

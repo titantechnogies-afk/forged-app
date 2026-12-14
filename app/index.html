@@ -86,6 +86,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 .proof input[type=file]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .proof .ok{color:var(--or);font-weight:700}
 .slipv img{max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:10px;border:1px solid var(--line)}
+.att{display:flex;gap:4px;flex:none}
+.att button{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--s2);color:var(--ash);font-weight:800;font-size:14px;cursor:pointer}
+.att button[aria-pressed=true].present{background:var(--or);border-color:var(--or);color:#000}
+.att button[aria-pressed=true].absent{background:var(--bad);border-color:var(--bad);color:#fff}
+.att button[aria-pressed=true].injured{background:var(--warn);border-color:var(--warn);color:#000}
+.att button[aria-pressed=true].excused{background:var(--steel);border-color:var(--steel);color:#000}
+table.lb{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+table.lb th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ash);font-weight:700;padding:6px 4px;border-bottom:1px solid var(--line)}
+table.lb td{padding:9px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+table.lb td:first-child{color:var(--ash);width:22px;font-weight:700}
 .card.hot{border-color:rgba(57,255,20,.6);background:linear-gradient(160deg,rgba(57,255,20,.14),var(--s1) 60%)}
 .card h2{font-size:22px}.card h3{font-size:18px}
 .lab{font-size:13px;color:var(--ash);font-weight:600}
@@ -264,7 +274,7 @@ const catName = c => (CATS.find(x => x[0] === c) || [, c])[1];
 // DATA LAYER — same calls for on-device mode and Supabase.
 // list(table, match, {order, desc, inCol, inVals, limit})
 // =====================================================================
-const TABLES = ['profiles','clients','exercises','programmes','workouts','workout_exercises','workout_logs','set_logs','nutrition_plans','nutrition_logs','body_metrics','check_ins','messages','announcements','payments','enquiries','milestones','session_slots','bookings','settings'];
+const TABLES = ['profiles','clients','exercises','programmes','workouts','workout_exercises','workout_logs','set_logs','nutrition_plans','nutrition_logs','body_metrics','check_ins','messages','announcements','payments','enquiries','milestones','session_slots','bookings','settings','teams','team_members','team_sessions','team_attendance','fitness_results'];
 
 function localApi() {
   let db = store.get('forged-db');
@@ -846,6 +856,7 @@ const COACH = {
     const f = S.seg.cf || 'all';
     const shown = roster.filter(r => f === 'all' || r.status === f);
     return shell('', `<h2 style="font-size:30px;margin-bottom:14px">Clients</h2>
+      <button class="item" style="margin-bottom:14px;border-color:rgba(57,255,20,.45)" data-act="teams"><span class="tick on">T</span><span class="grow"><b>Teams & schools</b><small>Squads, attendance and fitness testing</small></span><span class="chev"></span></button>
       <div class="seg">${[['active', 'Active'], ['applicant', 'New'], ['paused', 'Paused'], ['all', 'All']].map(([k, l]) => `<button data-act="cf:${k}" ${f === k ? 'aria-current="true"' : ''}>${l} (${k === 'all' ? roster.length : roster.filter(r => r.status === k).length})</button>`).join('')}</div>
       ${shown.length ? `<div class="list">${shown.map(r => { const u = msgs.filter(m => m.client_id === r.id && m.sender_id !== S.me.id && !m.read_at).length; return `<button class="item" data-act="client:${r.id}"><span class="tick">${esc((r.p.full_name || '?')[0])}</span><span class="grow"><b>${esc(r.p.full_name)}</b><small>${esc(r.goals ? r.goals.slice(0, 60) : r.p.email || '')}</small></span>${!hasAccess(r) ? '<span class="badge warn">no access</span>' : ''}${u ? `<span class="badge or">${u} new</span>` : ''}<span class="chev"></span></button>`; }).join('')}</div>` : `<div class="empty">${roster.length ? 'No clients in this group.' : 'No clients yet. Clients appear here as soon as they sign up in the app. Share the app link with them.'}</div>`}`);
   },
@@ -925,7 +936,136 @@ const COACH = {
 // =====================================================================
 // DETAIL VIEWS
 // =====================================================================
+// ---------- fitness tests (team & school mode) ----------
+// [key, name, unit, lowerIsBetter]  (null = no ranking, e.g. body weight)
+const FTESTS = [
+  ['sprint10', '10 m sprint', 's', true], ['sprint40', '40 m sprint', 's', true], ['vjump', 'Vertical jump', 'cm', false],
+  ['bjump', 'Broad jump', 'cm', false], ['beep', 'Beep test', 'level', false], ['yoyo', 'Yo-Yo IR1', 'm', false],
+  ['bronco', 'Bronco', 's', true], ['row2k', '2 km row', 's', true], ['run1k', '1 km run', 's', true],
+  ['squat1rm', 'Back squat 1RM', 'kg', false], ['bench1rm', 'Bench press 1RM', 'kg', false], ['pullups', 'Pull-ups (max)', 'reps', false],
+  ['pushups', 'Push-ups (1 min)', 'reps', false], ['bodywt', 'Body weight', 'kg', null]];
+const ftest = k => { const t = FTESTS.find(x => x[0] === k) || [k, k, '', false]; return { key: t[0], name: t[1], unit: t[2], lower: t[3] }; };
+const fmtTest = (k, v) => { const T = ftest(k); v = +v; if (T.unit === 's' && v >= 60) { const m = Math.floor(v / 60), s = v - m * 60; return m + ':' + (s < 10 ? '0' : '') + (Math.round(s * 10) / 10) ; } return (Math.round(v * 100) / 100) + (T.unit === 'level' ? '' : ' ' + T.unit); };
+const parseTest = str => { str = String(str || '').trim().replace(',', '.'); if (!str) return null; if (str.includes(':')) { const [m, s] = str.split(':'); const v = (+m) * 60 + (+s); return isFinite(v) ? v : NaN; } const v = +str; return isFinite(v) ? v : NaN; };
+
 const VIEWS = {
+  // ===================== TEAM & SCHOOL MODE (coach only) =====================
+  async teams() {
+    const [teams, mem] = await Promise.all([api.list('teams', {}, { order: 'created_at', desc: true }), api.list('team_members', { active: true })]);
+    const live = teams.filter(t => !t.archived), old = teams.filter(t => t.archived);
+    const row = t => { const n = mem.filter(m => m.team_id === t.id).length; return `<button class="item" data-act="team:${t.id}"><span class="tick on">${esc((t.name || '?')[0].toUpperCase())}</span><span class="grow"><b>${esc(t.name)}</b><small>${t.sport ? esc(t.sport) + ' · ' : ''}${n} player${n === 1 ? '' : 's'}</small></span><span class="chev"></span></button>`; };
+    return shell('Teams & schools', `<p class="muted" style="margin-bottom:14px">Squads for schools and clubs: attendance, team sessions and fitness testing. Only you can see this.</p>
+      ${live.length ? `<div class="list">${live.map(row).join('')}</div>` : '<div class="empty">No teams yet. Add your first squad below.</div>'}
+      <details class="card" style="margin-top:14px" ${live.length ? '' : 'open'}><summary>+ New team</summary>
+        <form class="f" data-form="newteam" style="margin-top:12px">
+          <label>Team name<input name="name" required maxlength="80" placeholder="e.g. Westville 1st XV"></label>
+          <label>Sport<input name="sport" maxlength="40" list="sports" placeholder="e.g. Rugby"></label>
+          <datalist id="sports"><option>Rugby</option><option>Rugby Sevens</option><option>Netball</option><option>Hockey</option><option>Soccer</option><option>Cricket</option><option>Athletics</option><option>Water polo</option><option>HYROX</option><option>CrossFit</option></datalist>
+          <label>Notes (optional)<textarea name="notes" maxlength="2000" rows="2" placeholder="School, coach contact, season dates"></textarea></label>
+          <button class="btn" type="submit">Create team</button>
+        </form></details>
+      ${old.length ? `<details class="card"><summary>Archived (${old.length})</summary><div class="list" style="margin-top:10px">${old.map(row).join('')}</div></details>` : ''}`, { back: true });
+  },
+  async team({ id }) {
+    const t = await api.one('teams', { id }); if (!t) throw new Error('Team not found');
+    const [members, sessions, results] = await Promise.all([
+      api.list('team_members', { team_id: id, active: true }),
+      api.list('team_sessions', { team_id: id }, { order: 'held_on', desc: true }),
+      api.list('fitness_results', { team_id: id }, { order: 'tested_on' })]);
+    const att = await api.list('team_attendance', {}, { inCol: 'session_id', inVals: sessions.map(s => s.id) });
+    members.sort((a, b) => (a.squad_number ?? 999) - (b.squad_number ?? 999) || a.full_name.localeCompare(b.full_name));
+    const pct = mid => { const mine = att.filter(a => a.member_id === mid); return mine.length ? Math.round(100 * mine.filter(a => a.status === 'present').length / mine.length) : null; };
+    const allPct = att.length ? Math.round(100 * att.filter(a => a.status === 'present').length / att.length) : null;
+    const seg = S.seg.tm || 'squad';
+    let body = '';
+    if (seg === 'squad') {
+      const noConsent = members.filter(m => !m.consent_on_file).length;
+      body = `${noConsent ? `<div class="card" style="border-color:rgba(255,176,32,.5)"><p><b>${noConsent} player${noConsent === 1 ? '' : 's'} without consent on file.</b></p><p class="muted" style="font-size:13px;margin-top:4px">For under-18s, get written consent from the school or a parent before recording test results. Tick it on the player's page once you have it.</p></div>` : ''}
+        ${members.length ? `<div class="list">${members.map(m => { const p = pct(m.id); return `<button class="item" data-act="tmember:${m.id}"><span class="tick">${m.squad_number ?? '–'}</span><span class="grow"><b>${esc(m.full_name)}</b><small>${m.position ? esc(m.position) + ' · ' : ''}${p === null ? 'No sessions yet' : p + '% attendance'}</small></span>${m.consent_on_file ? '' : '<span class="badge warn">No consent</span>'}<span class="chev"></span></button>`; }).join('')}</div>` : '<div class="empty">No players yet. Add them below, one at a time or paste a whole list.</div>'}
+        <details class="card" style="margin-top:14px"><summary>+ Add a player</summary>
+          <form class="f" data-form="addmember" data-team="${id}" style="margin-top:12px">
+            <label>Full name<input name="full_name" required maxlength="80"></label>
+            <div class="stats two" style="margin:0"><label>Squad number<input name="squad_number" type="number" min="0" max="999" inputmode="numeric"></label><label>Position<input name="position" maxlength="40" placeholder="e.g. Flank"></label></div>
+            <label class="chk"><input type="checkbox" name="consent"><span>Consent on file from the school or a parent (required for under-18s)</span></label>
+            <button class="btn" type="submit">Add player</button>
+          </form></details>
+        <details class="card"><summary>+ Paste a team list</summary>
+          <form class="f" data-form="bulkmembers" data-team="${id}" style="margin-top:12px">
+            <label>One player per line. Optional: number, name, position separated by commas<textarea name="names" rows="6" required placeholder="7, Sipho Dlamini, Flank&#10;9, Liam Botha, Scrumhalf&#10;Ayanda Khumalo"></textarea></label>
+            <label class="chk"><input type="checkbox" name="consent"><span>Consent on file for everyone on this list</span></label>
+            <button class="btn" type="submit">Add players</button>
+          </form></details>`;
+    } else if (seg === 'sessions') {
+      body = `<details class="card" ${sessions.length ? '' : 'open'}><summary>+ New team session</summary>
+          <form class="f" data-form="tsession" data-team="${id}" style="margin-top:12px">
+            <div class="stats two" style="margin:0"><label>Date<input name="held_on" type="date" required value="${today()}"></label><label>Title<input name="title" required maxlength="80" placeholder="e.g. Speed + contact"></label></div>
+            <label>Session plan (optional)<textarea name="plan" rows="4" maxlength="5000" placeholder="Warm-up, main set, conditioning"></textarea></label>
+            <button class="btn" type="submit">Create and take attendance</button>
+          </form></details>
+        ${sessions.length ? `<div class="list">${sessions.map(s => { const a = att.filter(x => x.session_id === s.id); const pr = a.filter(x => x.status === 'present').length; return `<button class="item" data-act="tsess:${s.id}"><span class="grow"><b>${esc(s.title)}</b><small>${esc(fmtDate(s.held_on))} · ${a.length ? `${pr}/${members.length} present` : 'Attendance not taken'}</small></span><span class="chev"></span></button>`; }).join('')}</div>` : '<div class="empty">No sessions yet.</div>'}`;
+    } else {
+      const key = S.seg.ftest || FTESTS[0][0]; const T = ftest(key);
+      const mine = results.filter(r => r.test_key === key);
+      const board = members.map(m => { const rs = mine.filter(r => r.member_id === m.id); if (!rs.length) return null; const vals = rs.map(r => +r.value); const best = T.lower ? Math.min(...vals) : Math.max(...vals); return { m, best, latest: vals[vals.length - 1], first: vals[0], n: vals.length, date: rs[rs.length - 1].tested_on }; }).filter(Boolean)
+        .sort((a, b) => T.lower === null ? a.m.full_name.localeCompare(b.m.full_name) : T.lower ? a.best - b.best : b.best - a.best);
+      const chg = r => { if (r.n < 2 || T.lower === null) return ''; const d = r.latest - r.first; const good = T.lower ? d < 0 : d > 0; return d === 0 ? '' : `<span class="badge ${good ? 'go' : 'warn'}">${d > 0 ? '+' : '−'}${fmtTest(key, Math.abs(d))}</span>`; };
+      body = `<label class="f" style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--steel);margin-bottom:12px">Test<select data-ftest="1" style="background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px;font-size:16px">${FTESTS.map(([k, n, u]) => `<option value="${k}" ${k === key ? 'selected' : ''}>${esc(n)} (${u})</option>`).join('')}</select></label>
+        <div class="card"><div class="sp"><h3>${esc(T.name)} results</h3><span class="muted" style="font-size:13px">${T.lower === null ? '' : T.lower ? 'Lower is better' : 'Higher is better'}</span></div>
+          ${board.length ? `<table class="lb"><thead><tr><th>#</th><th>Player</th><th>Best</th><th>Latest</th><th></th></tr></thead><tbody>${board.map((r, i) => `<tr><td>${T.lower === null ? '' : i + 1}</td><td>${esc(r.m.full_name)}${r.n > 1 && r.latest === r.best && T.lower !== null ? ' <span class="badge or">PB</span>' : ''}</td><td><b>${fmtTest(key, r.best)}</b></td><td>${fmtTest(key, r.latest)}<br><small class="muted">${esc(fmtDate(r.date))}</small></td><td>${chg(r)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty" style="margin-top:10px">No results for this test yet.</div>'}
+        </div>
+        ${members.length ? `<details class="card" ${board.length ? '' : 'open'}><summary>+ Record ${esc(T.name)} results</summary>
+          <form class="f" data-form="fresults" data-team="${id}" data-test="${key}" style="margin-top:12px">
+            <label>Test date<input name="tested_on" type="date" required value="${today()}"></label>
+            ${T.unit === 's' ? '<p class="muted" style="font-size:13px">Enter seconds (e.g. 1.84) or minutes:seconds (e.g. 4:50).</p>' : ''}
+            ${members.map(m => `<label>${esc(m.full_name)}${m.consent_on_file ? '' : ' <span class="badge warn">No consent</span>'}<input name="m_${m.id}" inputmode="decimal" placeholder="${esc(T.unit)}" autocomplete="off"></label>`).join('')}
+            <button class="btn" type="submit">Save results</button>
+          </form></details>` : '<div class="empty">Add players first.</div>'}
+        <button class="btn ghost" style="margin-top:4px" data-act="tcsv:${id}">Download all results (CSV)</button>`;
+    }
+    return shell(t.name, `<p class="lab">${t.sport ? esc(t.sport) : 'Team'}${t.archived ? ' · archived' : ''}</p>
+      <div class="stats" style="margin-top:10px"><div class="stat"><b>${members.length}</b><span>Players</span></div><div class="stat"><b>${sessions.length}</b><span>Sessions</span></div><div class="stat"><b>${allPct === null ? '–' : allPct + '%'}</b><span>Attendance</span></div></div>
+      <div class="seg">${[['squad', 'Squad'], ['sessions', 'Sessions'], ['testing', 'Testing']].map(([k, l]) => `<button data-act="tm:${k}" ${seg === k ? 'aria-current="true"' : ''}>${l}</button>`).join('')}</div>
+      ${body}
+      <button class="btn link" style="margin-top:18px;color:var(--ash)" data-act="tarchive:${id}">${t.archived ? 'Restore team' : 'Archive team'}</button>`, { back: true });
+  },
+  async tsession({ id }) {
+    const s = await api.one('team_sessions', { id }); if (!s) throw new Error('Session not found');
+    const [t, members, att] = await Promise.all([api.one('teams', { id: s.team_id }), api.list('team_members', { team_id: s.team_id, active: true }), api.list('team_attendance', { session_id: id })]);
+    members.sort((a, b) => (a.squad_number ?? 999) - (b.squad_number ?? 999) || a.full_name.localeCompare(b.full_name));
+    const st = mid => att.find(a => a.member_id === mid)?.status;
+    const count = k => att.filter(a => a.status === k).length;
+    const B = [['present', 'P', 'Present'], ['absent', 'A', 'Absent'], ['injured', 'I', 'Injured'], ['excused', 'E', 'Excused']];
+    return shell(s.title, `<p class="lab">${esc(t?.name || '')} · ${esc(fmtDate(s.held_on))}</p>
+      ${s.plan ? `<div class="card" style="margin-top:10px"><p class="lab">Plan</p><p style="white-space:pre-wrap;margin-top:4px">${esc(s.plan)}</p></div>` : '<div style="height:10px"></div>'}
+      <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr))">${B.map(([k, , l]) => `<div class="stat"><b>${count(k)}</b><span>${l}</span></div>`).join('')}</div>
+      ${members.length ? `<button class="btn ghost" style="margin-bottom:12px" data-act="attall:${id}">Mark everyone present</button>
+      <div class="list">${members.map(m => `<div class="item" style="cursor:default"><span class="grow"><b>${esc(m.full_name)}</b><small>${m.squad_number != null ? '#' + m.squad_number + ' ' : ''}${esc(m.position || '')}</small></span><span class="att">${B.map(([k, l, full]) => `<button class="${k}" data-act="att:${id}:${m.id}:${k}" aria-label="${full}" aria-pressed="${st(m.id) === k}">${l}</button>`).join('')}</span></div>`).join('')}</div>
+      <p class="muted" style="font-size:13px;margin-top:10px">P present · A absent · I injured · E excused</p>` : '<div class="empty">Add players to this team first.</div>'}
+      <button class="btn link" style="margin-top:18px;color:var(--bad)" data-act="tsdel:${id}">Delete session</button>`, { back: true });
+  },
+  async tmember({ id }) {
+    const m = await api.one('team_members', { id }); if (!m) throw new Error('Player not found');
+    const [t, sessions, results] = await Promise.all([api.one('teams', { id: m.team_id }), api.list('team_sessions', { team_id: m.team_id }), api.list('fitness_results', { member_id: id }, { order: 'tested_on' })]);
+    const att = await api.list('team_attendance', { member_id: id });
+    const pr = att.filter(a => a.status === 'present').length;
+    const keys = [...new Set(results.map(r => r.test_key))];
+    const tests = keys.map(k => { const T = ftest(k); const rs = results.filter(r => r.test_key === k); const vals = rs.map(r => +r.value); const best = T.lower === null ? vals[vals.length - 1] : T.lower ? Math.min(...vals) : Math.max(...vals);
+      return `<div class="card"><div class="sp"><h3>${esc(T.name)}</h3><b>${fmtTest(k, best)}${T.lower === null ? '' : ' <small class="muted">best</small>'}</b></div><p class="muted" style="font-size:13px;margin-top:6px">${rs.map(r => `${fmtTest(k, +r.value)} <small>(${esc(fmtDate(r.tested_on))})</small>`).join(' → ')}</p></div>`; }).join('');
+    return shell(m.full_name, `<p class="lab">${esc(t?.name || '')}${m.squad_number != null ? ' · #' + m.squad_number : ''}${m.position ? ' · ' + esc(m.position) : ''}</p>
+      <div class="stats" style="margin-top:10px"><div class="stat"><b>${att.length ? Math.round(100 * pr / att.length) + '%' : '–'}</b><span>Attendance</span></div><div class="stat"><b>${pr}/${sessions.length}</b><span>Sessions</span></div><div class="stat"><b>${results.length}</b><span>Test results</span></div></div>
+      ${m.consent_on_file ? '' : '<div class="card" style="border-color:rgba(255,176,32,.5)"><p><b>No consent on file.</b></p><p class="muted" style="font-size:13px;margin-top:4px">For under-18s, get written consent from the school or a parent, then tick the box below.</p></div>'}
+      <div class="sec-t"><h2>Fitness tests</h2></div>${tests || '<div class="empty">No test results yet.</div>'}
+      <details class="card" style="margin-top:14px"><summary>Edit player</summary>
+        <form class="f" data-form="editmember" data-id="${id}" style="margin-top:12px">
+          <label>Full name<input name="full_name" required maxlength="80" value="${esc(m.full_name)}"></label>
+          <div class="stats two" style="margin:0"><label>Squad number<input name="squad_number" type="number" min="0" max="999" value="${m.squad_number ?? ''}"></label><label>Position<input name="position" maxlength="40" value="${esc(m.position || '')}"></label></div>
+          <label>Notes (injuries, goals)<textarea name="notes" rows="3" maxlength="2000">${esc(m.notes || '')}</textarea></label>
+          <label class="chk"><input type="checkbox" name="consent" ${m.consent_on_file ? 'checked' : ''}><span>Consent on file from the school or a parent</span></label>
+          <button class="btn" type="submit">Save</button>
+        </form></details>
+      <button class="btn link" style="margin-top:12px;color:var(--bad)" data-act="tmremove:${id}">Remove from squad</button>`, { back: true });
+  },
+
   async book() {
     const me = S.me.id;
     const [slots, mine, info] = await Promise.all([api.list('session_slots', { is_open: true }, { order: 'starts_at' }), api.list('bookings', { client_id: me }, { order: 'created_at', desc: true }), payInfo()]);
@@ -1096,6 +1236,42 @@ const A = {
     document.body.appendChild(el);
   },
   wtimer() { WT.open(); },
+  teams() { go('teams'); },
+  team(id) { S.seg.tm = 'squad'; go('team', { id }); },
+  tm(k) { S.seg.tm = k; S.keepScroll = true; render(); },
+  tsess(id) { go('tsession', { id }); },
+  tmember(id) { go('tmember', { id }); },
+  async att(sid, mid, status) {
+    const ex = await api.one('team_attendance', { session_id: sid, member_id: mid });
+    if (ex) { if (ex.status === status) await api.remove('team_attendance', ex.id); else await api.update('team_attendance', ex.id, { status }); }
+    else await api.insert('team_attendance', { session_id: sid, member_id: mid, status });
+    S.keepScroll = true; render();
+  },
+  async attall(sid) {
+    const s = await api.one('team_sessions', { id: sid });
+    const [members, att] = await Promise.all([api.list('team_members', { team_id: s.team_id, active: true }), api.list('team_attendance', { session_id: sid })]);
+    for (const m of members) { const ex = att.find(a => a.member_id === m.id); if (!ex) await api.insert('team_attendance', { session_id: sid, member_id: m.id, status: 'present' }); }
+    toast('Everyone not yet marked is now present'); S.keepScroll = true; render();
+  },
+  async tsdel(sid) { if (!S.confirmDel) { S.confirmDel = sid; toast('Tap again to delete this session and its attendance'); setTimeout(() => S.confirmDel = null, 4000); return; } S.confirmDel = null;
+    for (const a of await api.list('team_attendance', { session_id: sid })) await api.remove('team_attendance', a.id);
+    await api.remove('team_sessions', sid); toast('Session deleted'); A.back(); },
+  async tmremove(id) { if (!S.confirmDel) { S.confirmDel = id; toast('Tap again to remove this player from the squad'); setTimeout(() => S.confirmDel = null, 4000); return; } S.confirmDel = null;
+    await api.update('team_members', id, { active: false }); toast('Player removed from squad'); A.back(); },
+  async tarchive(id) { const t = await api.one('teams', { id }); await api.update('teams', id, { archived: !t.archived }); toast(t.archived ? 'Team restored' : 'Team archived'); S.keepScroll = true; render(); },
+  async tcsv(id) {
+    const [t, members, results, sessions] = await Promise.all([api.one('teams', { id }), api.list('team_members', { team_id: id }), api.list('fitness_results', { team_id: id }, { order: 'tested_on' }), api.list('team_sessions', { team_id: id })]);
+    const att = await api.list('team_attendance', {}, { inCol: 'session_id', inVals: sessions.map(s => s.id) });
+    const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const name = mid => members.find(m => m.id === mid)?.full_name || '';
+    const lines = [['Player', 'Squad number', 'Position', 'Test', 'Result', 'Unit', 'Date'].map(q).join(',')];
+    for (const r of results) { const m = members.find(x => x.id === r.member_id) || {}; const T = ftest(r.test_key); lines.push([name(r.member_id), m.squad_number, m.position, T.name, +r.value, T.unit, r.tested_on].map(q).join(',')); }
+    lines.push('', ['Player', 'Sessions present', 'Sessions recorded', 'Attendance %'].map(q).join(','));
+    for (const m of members.filter(x => x.active)) { const a = att.filter(x => x.member_id === m.id); const p = a.filter(x => x.status === 'present').length; lines.push([m.full_name, p, a.length, a.length ? Math.round(100 * p / a.length) : ''].map(q).join(',')); }
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (t.name || 'team').replace(/[^A-Za-z0-9 _-]/g, '').trim() + ' results.csv';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  },
   more(k) { S.seg.more = k; if (S.tab !== 'more' || S.view) { S.tab = 'more'; S.view = null; S.stack = []; } render(); },
   bweek(w) { S.seg.bweek = +w; S.keepScroll = true; render(); },
   cseg(id, k) { S.seg.client = k; S.view = { name: 'client', id }; S.keepScroll = true; render(); },
@@ -1249,6 +1425,42 @@ const F = {
     await api.insert('messages', { client_id: f.dataset.cid, sender_id: S.me.id, body });
     S.keepScroll = true; await render(); window.scrollTo(0, document.body.scrollHeight);
   },
+  async newteam(d) {
+    const t = await api.insert('teams', { name: d.name.trim(), sport: d.sport?.trim() || null, notes: d.notes?.trim() || null, archived: false });
+    toast('Team created. Add your players.'); S.stack.push(S.view); S.view = null; S.seg.tm = 'squad'; S.view = { name: 'team', id: t.id }; render();
+  },
+  async addmember(d, f) {
+    await api.insert('team_members', { team_id: f.dataset.team, full_name: d.full_name.trim(), squad_number: d.squad_number === '' || d.squad_number == null ? null : +d.squad_number, position: d.position?.trim() || null, consent_on_file: !!d.consent, active: true });
+    toast('Player added'); S.keepScroll = true; render();
+  },
+  async bulkmembers(d, f) {
+    const rows = d.names.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 80);
+    let n = 0;
+    for (const r of rows) {
+      const parts = r.split(',').map(x => x.trim());
+      let num = null, name, pos = null;
+      if (parts.length > 1 && /^\d{1,3}$/.test(parts[0])) { num = +parts[0]; name = parts[1]; pos = parts[2] || null; } else { name = parts[0]; pos = parts[1] || null; }
+      if (!name) continue;
+      await api.insert('team_members', { team_id: f.dataset.team, full_name: name.slice(0, 80), squad_number: num, position: pos ? pos.slice(0, 40) : null, consent_on_file: !!d.consent, active: true }); n++;
+    }
+    toast(n + ' player' + (n === 1 ? '' : 's') + ' added'); S.keepScroll = true; render();
+  },
+  async tsession(d, f) {
+    const s = await api.insert('team_sessions', { team_id: f.dataset.team, held_on: d.held_on, title: d.title.trim(), plan: d.plan?.trim() || null });
+    go('tsession', { id: s.id });
+  },
+  async fresults(d, f) {
+    const rows = Object.entries(d).filter(([k, v]) => k.startsWith('m_') && String(v).trim());
+    if (!rows.length) throw new Error('Enter at least one result.');
+    const bad = rows.filter(([, v]) => { const x = parseTest(v); return x === null || isNaN(x) || x < 0; });
+    if (bad.length) throw new Error('Check the highlighted results: use numbers like 1.84 or 4:50.');
+    for (const [k, v] of rows) await api.insert('fitness_results', { team_id: f.dataset.team, member_id: k.slice(2), test_key: f.dataset.test, value: parseTest(v), tested_on: d.tested_on });
+    toast(rows.length + ' result' + (rows.length === 1 ? '' : 's') + ' saved'); S.keepScroll = true; render();
+  },
+  async editmember(d, f) {
+    await api.update('team_members', f.dataset.id, { full_name: d.full_name.trim(), squad_number: d.squad_number === '' ? null : +d.squad_number, position: d.position?.trim() || null, notes: d.notes?.trim() || null, consent_on_file: !!d.consent });
+    toast('Player saved'); S.keepScroll = true; render();
+  },
   async newprog(d) {
     const p = await api.insert('programmes', { coach_id: S.me.id, client_id: d.client_id || null, is_template: !d.client_id, name: d.name.trim(), goal: d.goal || null, notes: d.notes || null, weeks: Math.min(52, Math.max(1, +d.weeks || 4)), status: 'draft', starts_on: today() });
     S.seg.bweek = 1; toast('Programme created. Add workouts.'); go('builder', { id: p.id });
@@ -1322,6 +1534,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.dataset.ftest) { S.seg.ftest = t.value; S.keepScroll = true; render(); return; }
   if (t.dataset.proof && t.files && t.files[0]) {
     const file = t.files[0];
     if (!/^image\/|application\/pdf/.test(file.type || '')) { toast('Please choose a photo, screenshot or PDF'); t.value = ''; return; }
